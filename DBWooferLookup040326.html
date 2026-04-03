@@ -176,8 +176,8 @@
     th {
       background: var(--blue);
       color: #fff;
-      font-weight: 600;
-      font-size: 0.78em;
+      font-weight: 700;
+      font-size: 0.9em;
       text-transform: uppercase;
       letter-spacing: 0.04em;
       cursor: pointer;
@@ -241,9 +241,9 @@
       text-align: left; white-space: nowrap;
     }
     .compare-table thead th {
-      background: var(--blue); color: #fff; font-weight: 600;
+      background: var(--blue); color: #fff; font-weight: 700;
       position: sticky; top: 0;
-      font-size: 0.85em; text-transform: none; letter-spacing: 0;
+      font-size: 1em; text-transform: none; letter-spacing: 0;
       cursor: default; text-align: center;
     }
     .compare-table thead th:first-child { background: var(--blue-dark); }
@@ -277,6 +277,19 @@
     }
     .compare-chip .x { color: var(--text-muted); font-weight: 400; }
     .compare-chip:hover .x { color: var(--red); }
+
+    .compare-ts-row { display: none; }
+    .compare-ts-visible .compare-ts-row { display: table-row; }
+    .ts-col { display: none; }
+    .ts-visible .ts-col { display: table-cell; }
+    .btn-ts {
+      padding: 6px 14px; border-radius: 7px; border: 1px solid var(--blue);
+      font-size: 0.82em; font-weight: 600; cursor: pointer;
+      background: var(--surface); color: var(--blue);
+      transition: background .15s;
+    }
+    .btn-ts:hover { background: var(--blue-light); }
+    .btn-ts.active { background: var(--blue); color: #fff; }
 
     /* mobile */
     @media (max-width: 768px) {
@@ -348,10 +361,16 @@
     </div>
   </div>
 
+  <!-- FILTER HINT -->
+
   <!-- COUNT BAR -->
   <div class="count-bar">
     <span id="count">Showing all entries</span>
-    <span id="compareCount" style="display:none; color: var(--blue); font-weight: 600;"></span>
+    <span style="font-size:0.84em; color:var(--red); font-weight:700;">&#9650;&#9650;&#9650; You can use <u>Any</u> or <u>All</u> the filters above to narrow results below &#9650;&#9650;&#9650;</span>
+    <div style="display:flex; align-items:center; gap:8px;">
+      <button class="btn-ts" id="tsToggle">Show T/S Parameters</button>
+      <span id="compareCount" style="display:none; color: var(--blue); font-weight: 600;"></span>
+    </div>
   </div>
 
   <!-- COMPARE PANEL (inline) -->
@@ -362,6 +381,7 @@
         <div class="compare-bar" id="compareChips"></div>
       </div>
       <div class="compare-header-right">
+        <button class="btn-ts" id="compareTsToggle">Show T/S Parameters</button>
         <button class="compare-toggle-btn" id="toggleCompareView">Compare</button>
         <button class="btn btn-red" id="clearCompare" style="padding:5px 12px; font-size:0.78em;">Clear All</button>
       </div>
@@ -387,10 +407,10 @@
           <th data-sort="Basket Type">Basket</th>
           <th data-sort="Full VC Spec">VC Spec</th>
           <th data-sort="Mounting Depth">Mount Depth</th>
-          <th data-sort="FS (Hz)">FS (Hz)</th>
-          <th data-sort="SPL (DB)">SPL (dB)</th>
-          <th data-sort="BL">BL</th>
-          <th data-sort="Xmax">Xmax</th>
+          <th data-sort="FS (Hz)" class="ts-col">FS (Hz)</th>
+          <th data-sort="SPL (DB)" class="ts-col">SPL (dB)</th>
+          <th data-sort="BL" class="ts-col">BL</th>
+          <th data-sort="Xmax" class="ts-col">Xmax</th>
           <th>Manual</th>
           <th data-sort="MSRP">MSRP ($)</th>
         </tr>
@@ -649,9 +669,16 @@ function renderTable() {
     tr.appendChild(tdPart);
 
     ['Brand','Series','Woofer Type','Size','RMS Power','Peak Power',
-     'Basket Type','Full VC Spec','Mounting Depth','FS (Hz)','SPL (DB)','BL','Xmax'
+     'Basket Type','Full VC Spec','Mounting Depth'
     ].forEach(k => {
       const td = document.createElement('td');
+      td.textContent = row[k] || '—';
+      tr.appendChild(td);
+    });
+
+    ['FS (Hz)','SPL (DB)','BL','Xmax'].forEach(k => {
+      const td = document.createElement('td');
+      td.className = 'ts-col';
       td.textContent = row[k] || '—';
       tr.appendChild(td);
     });
@@ -711,8 +738,10 @@ const COMPARE_FIELDS = [
   ['Brand','Brand'], ['Series','Series'], ['Type','Woofer Type'],
   ['Size','Size'], ['RMS (W)','RMS Power'], ['Peak (W)','Peak Power'],
   ['Basket','Basket Type'], ['VC Spec','Full VC Spec'],
-  ['Mount Depth','Mounting Depth'], ['FS (Hz)','FS (Hz)'],
-  ['SPL (dB)','SPL (DB)'], ['BL','BL'], ['Xmax','Xmax'], ['MSRP ($)','MSRP']
+  ['Mount Depth','Mounting Depth'], ['MSRP ($)','MSRP']
+];
+const COMPARE_TS_FIELDS = [
+  ['FS (Hz)','FS (Hz)'], ['SPL (dB)','SPL (DB)'], ['BL','BL'], ['Xmax','Xmax']
 ];
 
 // Fields where higher = better
@@ -774,17 +803,34 @@ function renderCompareTable() {
     const vals = rows.map(r => r[key] || '');
     const nums = vals.map(v => numVal(v));
     const allNum = nums.every(n => !isNaN(n));
-
-    let bestIdx = -1;
+    let bestVal = null;
     if (allNum && rows.length > 1) {
-      if (HIGHER_BETTER.has(key)) bestIdx = nums.indexOf(Math.max(...nums));
-      else if (LOWER_BETTER.has(key)) bestIdx = nums.indexOf(Math.min(...nums));
+      if (HIGHER_BETTER.has(key)) bestVal = Math.max(...nums);
+      else if (LOWER_BETTER.has(key)) bestVal = Math.min(...nums);
     }
-
     vals.forEach((v, i) => {
-      const cls = i === bestIdx ? ' class="best"' : '';
+      const isBest = bestVal !== null && nums[i] === bestVal;
+      const cls = isBest ? ' class="best"' : '';
       const display = key === 'MSRP' && v ? '$' + parseFloat(v).toFixed(2) : (v || '—');
       html += `<td${cls}>${display}</td>`;
+    });
+    html += '</tr>';
+  });
+
+  COMPARE_TS_FIELDS.forEach(([label, key]) => {
+    html += `<tr class="compare-ts-row"><th>${label}</th>`;
+    const vals = rows.map(r => r[key] || '');
+    const nums = vals.map(v => numVal(v));
+    const allNum = nums.every(n => !isNaN(n));
+    let bestVal = null;
+    if (allNum && rows.length > 1) {
+      if (HIGHER_BETTER.has(key)) bestVal = Math.max(...nums);
+      else if (LOWER_BETTER.has(key)) bestVal = Math.min(...nums);
+    }
+    vals.forEach((v, i) => {
+      const isBest = bestVal !== null && nums[i] === bestVal;
+      const cls = isBest ? ' class="best"' : '';
+      html += `<td${cls}>${v || '—'}</td>`;
     });
     html += '</tr>';
   });
@@ -822,6 +868,13 @@ function toggleCompareBody(force) {
     btn.textContent = 'Compare';
   }
 }
+
+document.getElementById('compareTsToggle').addEventListener('click', function() {
+  const body = document.getElementById('compareBody');
+  const showing = body.classList.toggle('compare-ts-visible');
+  this.textContent = showing ? 'Hide T/S Parameters' : 'Show T/S Parameters';
+  this.classList.toggle('active', showing);
+});
 
 document.getElementById('toggleCompareView').addEventListener('click', () => toggleCompareBody());
 document.getElementById('clearCompare').addEventListener('click', () => {
@@ -913,6 +966,16 @@ document.getElementById('clearFilters').addEventListener('click', () => {
 });
 
 
+
+// ── T/S SPECS TOGGLE ─────────────────────────────────
+const tsBtn = document.getElementById('tsToggle');
+tsBtn.addEventListener('click', () => {
+  const table = document.getElementById('resultsTable');
+  const showing = table.classList.toggle('ts-visible');
+  tsBtn.textContent = showing ? 'Hide T/S Parameters' : 'Show T/S Parameters';
+  tsBtn.classList.toggle('active', showing);
+  syncScrollWidth();
+});
 
 // ── FILTER LISTENERS ──────────────────────────────────
 ['search','depthMax','rmsMin','peakMax','msrpMin','msrpMax']
