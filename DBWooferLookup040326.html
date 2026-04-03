@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>DB Research Woofer Lookup</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --blue: #1e40af;
+      --blue-dark: #1e3a8a;
+      --blue-light: #eff6ff;
+      --blue-mid: #3b82f6;
+      --red: #dc2626;
+      --red-dark: #b91c1c;
+      --green: #16a34a;
+      --green-light: #f0fdf4;
+      --border: #e5e7eb;
+      --text: #111827;
+      --text-muted: #6b7280;
+      --text-light: #9ca3af;
+      --bg: #f3f4f6;
+      --surface: #ffffff;
+      --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.05);
+      --shadow-md: 0 4px 12px rgba(0,0,0,0.10);
+      --compare-h: 0px;
+      --font: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .container { width: 100%; max-width: 2200px; }
+
+    /* ── HEADER ── */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    h1 {
+      font-size: clamp(1.2rem, 3.5vw, 1.6rem);
+      font-weight: 700;
+      color: var(--blue);
+      letter-spacing: -0.02em;
+    }
+    h1 span { color: var(--text-muted); font-weight: 400; font-size: 0.75em; margin-left: 8px; }
+
+    /* ── FILTERS ── */
+    .filters {
+      background: var(--surface);
+      border-radius: 12px;
+      box-shadow: var(--shadow);
+      padding: 14px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .filter-group { display: flex; flex-direction: column; gap: 4px; }
+    .filter-group label {
+      font-size: 0.72em;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .filter-group input,
+    .filter-group select {
+      width: 100%;
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      font-size: 0.85em;
+      color: var(--text);
+      background: var(--surface);
+      transition: border-color .15s, box-shadow .15s;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+    .filter-group select {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%236b7280' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 8px center;
+      padding-right: 28px;
+    }
+    .filter-group input:focus,
+    .filter-group select:focus {
+      outline: none;
+      border-color: var(--blue-mid);
+      box-shadow: 0 0 0 3px rgba(59,130,246,0.15);
+    }
+    .range-row { display: flex; gap: 6px; }
+    .range-row input { flex: 1; min-width: 0; }
+    #depthMax::-webkit-outer-spin-button,
+    #depthMax::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+    /* autocomplete */
+    .ac-wrap { position: relative; }
+    .ac-list {
+      position: absolute; top: calc(100% + 2px); left: 0; right: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      box-shadow: var(--shadow-md);
+      max-height: 220px; overflow-y: auto;
+      z-index: 200; display: none;
+    }
+    .ac-list.show { display: block; }
+    .ac-item {
+      padding: 8px 12px; font-size: 0.83em; cursor: pointer;
+      border-bottom: 1px solid #f3f4f6; display: flex; align-items: center; justify-content: center;
+    }
+    .ac-item:last-child { border-bottom: none; }
+    .ac-item:hover, .ac-item.active { background: var(--blue-light); }
+    .ac-item em { font-style: normal; color: var(--blue); font-weight: 600; }
+    .ac-tag {
+      font-size: 0.75em; color: var(--text-muted);
+      background: var(--bg); border-radius: 4px; padding: 1px 6px;
+    }
+
+    /* filter actions row */
+    .filter-actions {
+      grid-column: 1 / -1;
+      display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+    }
+    .btn {
+      padding: 8px 16px; border-radius: 7px; border: none;
+      font-size: 0.85em; font-weight: 600; cursor: pointer; transition: background .15s, transform .1s;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-red { background: var(--red); color: #fff; }
+    .btn-red:hover { background: var(--red-dark); }
+    .btn-blue { background: var(--blue); color: #fff; }
+    .btn-blue:hover { background: var(--blue-dark); }
+    .btn-outline {
+      background: var(--surface); color: var(--blue);
+      border: 1px solid var(--blue); 
+    }
+    .btn-outline:hover { background: var(--blue-light); }
+
+    /* count bar */
+    .count-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 8px;
+      margin-bottom: 8px;
+      font-size: 0.84em; color: var(--text-muted);
+    }
+    .count-bar strong { color: var(--text); }
+
+    /* ── TABLE ── */
+    .scroll-hint { display: none; font-size: 0.75em; color: var(--text-light); text-align: center; margin-bottom: 6px; }
+    .top-scroll { width: 100%; overflow-x: auto; overflow-y: hidden; height: 10px; background: var(--surface); border-radius: 10px 10px 0 0; }
+    .top-scroll-inner { height: 1px; }
+    .table-wrap {
+      width: 100%; overflow-x: auto;
+      background: var(--surface);
+      border-radius: 0 0 12px 12px;
+      box-shadow: var(--shadow);
+      -webkit-overflow-scrolling: touch;
+    }
+    table { width: max-content; min-width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.83em; }
+    th, td { padding: 9px 12px; text-align: center; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th {
+      background: var(--blue);
+      color: #fff;
+      font-weight: 600;
+      font-size: 0.78em;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      position: sticky; top: 0; z-index: 2;
+      user-select: none;
+    }
+    th:hover { background: var(--blue-dark); }
+    th.sorted { text-decoration: underline; text-underline-offset: 3px; }
+    th:first-child, td:first-child { /* checkbox col */
+      position: sticky; left: 0; z-index: 1;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 9px 10px;
+      text-align: center;
+    }
+    th:first-child { z-index: 3; background: var(--blue); }
+    th:nth-child(2), td:nth-child(2) { /* part # */
+      position: sticky; left: 41px; z-index: 1;
+      background: var(--surface);
+      border-right: 2px solid var(--border);
+    }
+    th:nth-child(2) { z-index: 3; background: var(--blue); }
+    tr:hover td { background: #f8faff; }
+    tr:hover td:first-child,
+    tr:hover td:nth-child(2) { background: #eef3ff; }
+    tr.selected td { background: #eff6ff !important; }
+    tr.selected td:first-child,
+    tr.selected td:nth-child(2) { background: #dbeafe !important; }
+    a { color: var(--blue); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .no-results { text-align: center; padding: 48px; color: var(--text-muted); font-size: 0.95em; }
+
+    /* row checkbox */
+    input[type="checkbox"] {
+      width: 15px; height: 15px; cursor: pointer;
+      accent-color: var(--blue);
+    }
+
+    /* ── COMPARE PANEL ── */
+    .compare-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .compare-header h2 { font-size: 0.95em; font-weight: 700; color: var(--blue); }
+    .compare-header-right { display: flex; align-items: center; gap: 8px; }
+    .compare-toggle-btn {
+      font-size: 0.78em; padding: 5px 12px; border-radius: 6px;
+      background: var(--green); color: #fff; border: none;
+      cursor: pointer; font-weight: 600;
+    }
+    .compare-toggle-btn:hover { background: #15803d; }
+
+    .compare-body { overflow: auto; flex: 1; padding: 12px 16px; }
+    .compare-table { border-collapse: collapse; min-width: 100%; font-size: 0.82em; }
+    .compare-table th, .compare-table td {
+      padding: 7px 14px; border: 1px solid var(--border);
+      text-align: left; white-space: nowrap;
+    }
+    .compare-table thead th {
+      background: var(--blue); color: #fff; font-weight: 600;
+      position: sticky; top: 0;
+      font-size: 0.85em; text-transform: none; letter-spacing: 0;
+      cursor: default; text-align: center;
+    }
+    .compare-table thead th:first-child { background: var(--blue-dark); }
+    .compare-table tbody th {
+      background: var(--bg); color: var(--text-muted);
+      font-weight: 600; font-size: 0.8em;
+      text-transform: uppercase; letter-spacing: 0.04em;
+      position: sticky; left: 0; z-index: 1;
+      cursor: default; text-align: center;
+    }
+    .compare-table tbody td { background: var(--surface); text-align: center; }
+    .compare-table tbody tr:nth-child(even) td { background: #fafafa; }
+    .best { color: var(--green); font-weight: 700; }
+    .remove-col {
+      font-size: 0.75em; cursor: pointer; color: var(--red);
+      display: block; text-align: center; margin-top: 3px;
+      font-weight: 600;
+    }
+    .remove-col:hover { text-decoration: underline; }
+
+    .compare-bar {
+      display: flex; align-items: center; gap: 6px;
+      font-size: 0.82em; flex-wrap: wrap;
+    }
+    .compare-chip {
+      background: var(--blue-light); color: var(--blue);
+      border-radius: 20px; padding: 3px 10px;
+      font-weight: 600; font-size: 0.85em;
+      cursor: pointer; border: 1px solid #bfdbfe;
+      display: flex; align-items: center; gap: 4px;
+    }
+    .compare-chip .x { color: var(--text-muted); font-weight: 400; }
+    .compare-chip:hover .x { color: var(--red); }
+
+    /* mobile */
+    @media (max-width: 768px) {
+      .scroll-hint { display: block; }
+      .filters { grid-template-columns: 1fr 1fr; }
+      th, td { font-size: 0.75em; padding: 7px 9px; }
+    }
+    @media (max-width: 480px) {
+      .filters { grid-template-columns: 1fr; }
+      .range-row { flex-direction: row; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <!-- HEADER -->
+  <div class="header">
+    <h1>DB Research Woofer Lookup <span>All Brands</span></h1>
+
+  </div>
+
+  <!-- FILTERS -->
+  <div class="filters">
+    <div class="filter-actions">
+      <button class="btn btn-red" id="clearFilters">Clear All Filters</button>
+
+    </div>
+
+    <div class="filter-group" style="grid-column: span 2;">
+      <label>Part # / Global Search</label>
+      <div class="ac-wrap">
+        <input type="text" id="search" placeholder="Search any field..." autocomplete="off" />
+        <div class="ac-list" id="acList"></div>
+      </div>
+    </div>
+
+    <div class="filter-group">
+      <label>Brand</label>
+      <select id="brand"><option value="">All</option></select>
+    </div>
+
+    <div class="filter-group">
+      <label>Size (in)</label>
+      <select id="size"><option value="">All</option></select>
+    </div>
+
+    <div class="filter-group">
+      <label>Mounting Depth ≥ (In)</label>
+      <input type="number" id="depthMax" min="0" step="0.01" placeholder="e.g. 5 Inches" style="-moz-appearance:textfield;" onwheel="this.blur()" />
+    </div>
+
+    <div class="filter-group">
+      <label>RMS Power ≥ (W)</label>
+      <input type="number" id="rmsMin" min="0" placeholder="e.g. 1000" />
+    </div>
+
+    <div class="filter-group">
+      <label>Peak Power ≤ (W)</label>
+      <input type="number" id="peakMax" min="0" placeholder="e.g. 4000" />
+    </div>
+
+    <div class="filter-group">
+      <label>MSRP Range ($)</label>
+      <div class="range-row">
+        <input type="number" id="msrpMin" placeholder="Min" min="0" step="0.01" />
+        <input type="number" id="msrpMax" placeholder="Max" min="0" step="0.01" />
+      </div>
+    </div>
+  </div>
+
+  <!-- COUNT BAR -->
+  <div class="count-bar">
+    <span id="count">Showing all entries</span>
+    <span id="compareCount" style="display:none; color: var(--blue); font-weight: 600;"></span>
+  </div>
+
+  <!-- COMPARE PANEL (inline) -->
+  <div id="comparePanel" style="display:none; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); margin-bottom: 10px; overflow: hidden;">
+    <div class="compare-header">
+      <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+        <h2>Compare Selected</h2>
+        <div class="compare-bar" id="compareChips"></div>
+      </div>
+      <div class="compare-header-right">
+        <button class="compare-toggle-btn" id="toggleCompareView">Compare</button>
+        <button class="btn btn-red" id="clearCompare" style="padding:5px 12px; font-size:0.78em;">Clear All</button>
+      </div>
+    </div>
+    <div class="compare-body" id="compareBody" style="display:none;"></div>
+  </div>
+
+  <div class="scroll-hint">← Swipe left/right to see all columns →</div>
+  <div class="top-scroll" id="topScroll"><div class="top-scroll-inner" id="topScrollInner"></div></div>
+
+  <div class="table-wrap" id="tableWrap">
+    <table id="resultsTable">
+      <thead>
+        <tr>
+          <th><input type="checkbox" id="selectAll" title="Select all visible" /></th>
+          <th data-sort="Part #">Part #</th>
+          <th data-sort="Brand">Brand</th>
+          <th data-sort="Series">Series</th>
+          <th data-sort="Woofer Type">Type</th>
+          <th data-sort="Size">Size</th>
+          <th data-sort="RMS Power">RMS (W)</th>
+          <th data-sort="Peak Power">Peak (W)</th>
+          <th data-sort="Basket Type">Basket</th>
+          <th data-sort="Full VC Spec">VC Spec</th>
+          <th data-sort="Mounting Depth">Mount Depth</th>
+          <th data-sort="FS (Hz)">FS (Hz)</th>
+          <th data-sort="SPL (DB)">SPL (dB)</th>
+          <th data-sort="BL">BL</th>
+          <th data-sort="Xmax">Xmax</th>
+          <th>Manual</th>
+          <th data-sort="MSRP">MSRP ($)</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+  </div>
+  <div class="no-results" id="noResults" style="display:none;">No matching subwoofers found.</div>
+
+</div>
+
+
+
+<script>
+const rawCSV = `Part #,Product Page URL,Brand,Series,Woofer Type,Size,RMS Power,Peak Power,Basket Type,Full VC Spec,Mounting Depth,FS (Hz),SPL (DB),BL,Xmax,Owner's Manuals,MSRP
+WDX8G5R.2,https://dbdrive.net/products/wdx8g5r-2-8-woofer-2-ohm,DB Drive,G5,Standard,8,900,1800,Die-cast aluminum,"2.5 in. - 2Ohm  DVC","6.41 in.",42.45Hz,77.5 dB,17.11,12.5mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/WDXG5R_-_Manual.pdf?v=1735572152,399.95
+WDX8G5R.4,https://dbdrive.net/products/wdx8g5r-4-8-woofer-4-ohm,DB Drive,G5,Standard,8,900,1800,Die-cast aluminum,"2.5 in. - 4Ohm  DVC","6.41 in.",44.91Hz,78.1 dB,18.5,12.5mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/WDXG5R_-_Manual.pdf?v=1735572152,399.95
+WDX10G5R.2,https://dbdrive.net/products/wdx10g5-2-10in-woofer-2-ohm-dvc,DB Drive,G5,Standard,10,1500,3000,Die-cast aluminum,"3 in. - 2Ohm  DVC","7.52 in.",28.5Hz,80.8 dB,26.07,18mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/WDXG5R_-_Manual.pdf?v=1735572152,599.95
+WDX10G5R.4,https://dbdrive.net/products/wdx10g5r-4-10-woofer-4-ohm,DB Drive,G5,Standard,10,1500,3000,Die-cast aluminum,"3 in. - 4Ohm  DVC","7.52 in.",31.4Hz,81 dB,29.96,18mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/WDXG5R_-_Manual.pdf?v=1735572152,599.95
+WDX12G5R.2,https://dbdrive.net/products/wdx12g5r-2-12-woofer-2-ohm,DB Drive,G5,Standard,12,3000,6000,Die-cast aluminum,"3 in. - 2Ohm  DVC","7.99 in.",30.23Hz,82 dB,26.43,22mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/WDXG5R_-_Manual.pdf?v=1735572152,699.95
+WDX12G5R.4,https://dbdrive.net/products/wdx12g5r-4-12-woofer-4-ohm?,DB Drive,G5,Standard,12,3000,6000,Die-cast aluminum,"3 in. - 4Ohm  DVC","7.99 in.",31.513Hz,82.8 dB,30.45,22mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/WDXG5R_-_Manual.pdf?v=1735572152,699.95
+WDX15G5R.2,https://dbdrive.net/products/wdx15g5r-2-15-woofer-2-ohm?,DB Drive,G5,Standard,15,3000,6000,Die-cast aluminum,"3 in. - 2Ohm  DVC","8.7 in.",28.88Hz,84.8 dB,25.35,22mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/WDXG5R_-_Manual.pdf?v=1735572152,799.95
+WDX15G5R.4,https://dbdrive.net/products/wdx15g5r-4-15-woofer-4-ohm?,DB Drive,G5,Standard,15,3000,6000,Die-cast aluminum,"3 in. - 4Ohm  DVC","8.7 in.",30.713Hz,85.7 dB,27.55,22mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/WDXG5R_-_Manual.pdf?v=1735572152,799.95
+WDX18G5R.2,https://dbdrive.net/products/wdx18g5r-2-18-woofer-2-ohm?,DB Drive,G5,Standard,18,3000,6000,Die-cast aluminum,"3 in. - 2Ohm  DVC","10.11 in.",27.38Hz,86.1 dB,24.82,22mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/WDXG5R_-_Manual.pdf?v=1735572152 ,999.95
+WDX12G3R.4,https://dbdrive.net/products/wdx12g3r-4-wdx-12in-g3-dual-4-ohm-subwoofer?,DB Drive,G3,Standard,12,2000,3000,Die-cast aluminum,"3 in. - 4Ohm  DVC","7.44 in.",30.16Hz,82 dB,23.3,23mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/g3r_manual.pdf?v=1735577004,599.95
+WDX15G3R.4,https://dbdrive.net/products/wdx15g3r-4-wdx15-g3-dual-4-ohm-subwoofer?,DB Drive,G3,Standard,15,2000,3000,Die-cast aluminum,"3 in. - 4Ohm  DVC","8.15 in.",29.5Hz,84.6 dB,21.8,23mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/g3r_manual.pdf?v=1735577004,699.99
+WDX6.5G2R.4,https://dbdrive.net/products/wdx6-5g2r-4-6-5-woofer-4-ohm?,DB Drive,G2,Standard,6.5,400,800,Die-cast aluminum,"2 in. - 4Ohm  DVC","4.76 in.",47.28Hz,78.6 dB,10.57,15mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/G2R_Manual.pdf?v=1735577989,229.95
+WDX6.5G2R.2,https://dbdrive.net/products/wdx6-5g2r-2-6-5-woofer-2-ohm?,DB Drive,G2,Standard,6.5,400,800,Die-cast aluminum,"2 in. - 2Ohm  DVC","4.76 in.",44.27Hz,77.7 dB,15.67,15mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/G2R_Manual.pdf?v=1735577989,229.95
+WDX8G2R.4,https://dbdrive.net/products/wdx8g2r-4-8-woofer-4-ohm?,DB Drive,G2,Standard,8,750,1500,Die-cast aluminum,"2.5 in. - 4Ohm  DVC","5.55 in.",37.64Hz,78.6 dB,14.38,13mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/G2R_Manual.pdf?v=1735577989,299.95
+WDX8G2R.2,https://dbdrive.net/products/wdx8g2r-2-8-woofer-2-ohm?,DB Drive,G2,Standard,8,750,1500,Die-cast aluminum,"2.5 in. - 2Ohm  DVC","5.55 in.",39.48Hz,79.3 dB,16.23,13mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/G2R_Manual.pdf?v=1735577989,299.95
+WDX10G2R.4,https://dbdrive.net/products/wdx10g2r-4-10-woofer-4-ohm?,DB Drive,G2,Standard,10,1000,2000,Die-cast aluminum,"3 in. - 4Ohm  DVC","6.81 in.",32.3Hz,79.6 dB,14.89,20mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/G2R_Manual.pdf?v=1735577989,399.95
+WDX10G2R.2,https://dbdrive.net/products/wdx10g2r-2-10in-woofer-2-ohm?,DB Drive,G2,Standard,10,1000,2000,Die-cast aluminum,"3 in. - 2Ohm  DVC","6.81 in.",32.54Hz,79.7 dB,18.55,20mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/G2R_Manual.pdf?v=1735577989,399.95
+WDX12G2R.4,https://dbdrive.net/products/wdx12g2r-4-12-woofer-4-ohm?,DB Drive,G2,Standard,12,1250,2500,Die-cast aluminum,"3 in. - 4Ohm  DVC","7.28 in.",30.95Hz,81.1 dB,14.18,20mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/G2R_Manual.pdf?v=1735577989,469.95
+WDX12G2R.2,https://dbdrive.net/products/wdx12g2r-2-12-woofer-2-ohm?,DB Drive,G2,Standard,12,1250,2500,Die-cast aluminum,"3 in. - 2Ohm  DVC","7.28 in.",33.6Hz,80.1 dB,20.43,20mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/G2R_Manual.pdf?v=1735577989,469.95
+WDX15G2R.4,https://dbdrive.net/products/wdx15g2r-4-15-woofer-4-ohm?,DB Drive,G2,Standard,15,1250,2500,Die-cast aluminum,"3 in. - 4Ohm  DVC","7.99 in.",29.48Hz,82.4 dB,16.05,20mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/G2R_Manual.pdf?v=1735577989,599.95
+WDX15G2R.2,https://dbdrive.net/products/wdx15g2r-2-15-woofer-2-ohm?,DB Drive,G2,Standard,15,1250,2500,Die-cast aluminum,"3 in. - 2Ohm  DVC","7.99 in.",31.2Hz,83.7 dB,18.61,20mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/G2R_Manual.pdf?v=1735577989,599.95
+WDX6.5G1.4,https://dbdrive.net/products/wdx6-5g1-4-6-5in-woofer-4-ohm-dvc?,DB Drive,G1,Standard,6.5,300,600,Die-cast aluminum,"1.5 in. - 4Ohm  DVC","4.6 in.",58.9Hz,80.2 dB,7.45,10mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/WDXG1-Woofer-Manual_compressed.pdf?v=1721236272,199.95
+WDX8G1.4,https://dbdrive.net/products/wdx8g1-4-8in-woofer-4-ohm-dvc?,DB Drive,G1,Standard,8,900,1800,Die-cast aluminum,"2 in. - 4Ohm  DVC","5.33 in.",55.7Hz,80.9 dB,10.55,12.5mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/WDXG1-Woofer-Manual_compressed.pdf?v=1721236272,269.95
+WDX10G1.4,https://dbdrive.net/products/wdx10g1-4-10in-woofer-4-ohm-dvc?,DB Drive,G1,Standard,10,1000,2000,Die-cast aluminum,"3 in. - 4Ohm  DVC","6.15 in.",41.63Hz,82.7 dB,14.43,14mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/WDXG1-Woofer-Manual_compressed.pdf?v=1721236272,299.98
+WDX12G1.4,https://dbdrive.net/products/wdx12g1-4-12in-woofer-4-ohm-dvc,DB Drive,G1,Standard,12,1000,2000,Die-cast aluminum,"3 in. - 4Ohm  DVC","6.84 in.",40.93Hz,84.1 dB,13.68,14mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/WDXG1-Woofer-Manual_compressed.pdf?v=1721236272,349.98
+WDX15G1.4,https://dbdrive.net/products/wdx15g1-4-15in-woofer-4-ohm-dvc?,DB Drive,G1,Standard,15,1000,2000,Die-cast aluminum,"3 in. - 4Ohm  DVC","7.94 in.",36.85Hz,86.2 dB,14.05,14mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/WDXG1-Woofer-Manual_compressed.pdf?v=1721236272,399.98
+WDX8G0.2,https://dbdrive.net/products/wdx8g0-2-8in-stamped-frame-woofer-2-ohm-dvc?,DB Drive,G0,Standard,8,400,800,Stamped Steel,"2 in. - 2Ohm  DVC","4.62 in.",42.07Hz,83.6 dB,6.81,11mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/WDXG0_Subwoofers.pdf?v=1734466846,229.8
+WDX8G0.4,https://dbdrive.net/products/wdx8g0-4-8in-stamped-frame-woofer-4-ohm-dvc?,DB Drive,G0,Standard,8,400,800,Stamped Steel,"2 in. - 4Ohm  DVC","4.62 in.",41.7Hz,84.3 dB,9.75,11mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/WDXG0_Subwoofers.pdf?v=1734466846,229.98
+WDX10G0.2,https://dbdrive.net/products/wdx10g0-2-10in-stamped-frame-woofer-2-ohm?,DB Drive,G0,Standard,10,500,1000,Stamped Steel,"2.5 in. - 2Ohm  DVC","5.84 in.",38.07Hz,84.4 dB,11.05,14mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/WDXG0_Subwoofers.pdf?v=1734466846,269.98
+WDX10G0.4,https://dbdrive.net/products/wdx10g0-4-10in-stamped-frame-woofer-4-ohm?,DB Drive,G0,Standard,10,500,1000,Stamped Steel,"2.5 in. - 4Ohm  DVC","5.84 in.",38.74Hz,84.4 dB,11.05,14mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/WDXG0_Subwoofers.pdf?v=1734466846,269.98
+WDX12G0.4,https://dbdrive.net/products/wdx12g0-4-12in-stamped-frame-woofer-4-ohm-dvc?,DB Drive,G0,Standard,12,600,1200,Stamped Steel,"2.5 in. - 4Ohm  DVC","6.51 in.",34.8Hz,85.2 dB,11.56,14mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/WDXG0_Subwoofers.pdf?v=1734466846,299.98
+SPF10D4,https://dbdrive.net/products/spf10d4-10in-4-ohm-dvc-shallow-subwoofer?,DB Drive,Speed,Flat,10,300,1000,Stamped Steel,"2.5 in. - 4Ohm  DVC","3.5 in.",27.41Hz,82.9 dB,17.26,10.5mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/SPF10D4-SPF12D4-Manual.pdf?v=1721248702,269.95
+SPF12D4,https://dbdrive.net/products/spf12d4-12in-4-ohm-dvc-shallow-subwoofer?,DB Drive,Speed,Flat,12,300,1000,Stamped Steel,"2.5 in. - 4Ohm  DVC","3.5 in.",23.17Hz,85.8 dB,18.02,10.5mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/SPF10D4-SPF12D4-Manual.pdf?v=1721248702,299.95
+DX-W8D2,https://dbdrive.net/products/dx-w8d2-dx-8-dual-2-ohm-subwoofer?,DB Drive,DX,Standard,8,300,600,Stamped Steel,"2 in. - 2Ohm  DVC","4.6 in.",41.45Hz,80.1 dB,10.43,18mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/dx_sub_manual_d7f476d8-cc86-4d57-8aa5-ac8dc4cc9934.pdf?v=1767117912,199.98
+DX-W8D4,https://dbdrive.net/products/dx-w8d4-dx-8-dual-4-ohm-subwoofer?,DB Drive,DX,Standard,8,300,600,Stamped Steel,"2 in. - 4Ohm  DVC","4.6 in.",43.32Hz,79.7 dB,13.73,18mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/dx_sub_manual_d7f476d8-cc86-4d57-8aa5-ac8dc4cc9934.pdf?v=1767117912,199.98
+DX-W10D2,https://dbdrive.net/products/dx-w10d2-dx-10-dual-2-ohm-subwoofer?,DB Drive,DX,Standard,10,600,1200,Stamped Steel,"2 in. - 2Ohm  DVC","5.47 in.",36.34Hz,84 dB,13.91,18mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/dx_sub_manual_d7f476d8-cc86-4d57-8aa5-ac8dc4cc9934.pdf?v=1767117912,229.98
+DX-W10D4,https://dbdrive.net/products/dx-w10d4-dx-10-dual-4-ohm-subwoofer?,DB Drive,DX,Standard,10,600,1200,Stamped Steel,"2 in. - 4Ohm  DVC","5.47 in.",39.74Hz,82.7 dB,18.39,18mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/dx_sub_manual_d7f476d8-cc86-4d57-8aa5-ac8dc4cc9934.pdf?v=1767117912,229.98
+DX-W12D2,https://dbdrive.net/products/dx-w12d2-dx-12-dual-2-ohm-subwoofer?,DB Drive,DX,Standard,12,600,1200,Stamped Steel,"2 in. - 2Ohm  DVC","6.14 in.",29.64Hz,84.9 dB,13.47,18mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/dx_sub_manual_d7f476d8-cc86-4d57-8aa5-ac8dc4cc9934.pdf?v=1767117912,249.98
+DX-W12D4,https://dbdrive.net/products/dx-w12d4-dx-12-dual-4-ohm-subwoofer?,DB Drive,DX,Standard,12,600,1200,Stamped Steel,"2 in. - 4Ohm  DVC","6.14 in.",26Hz,86.1 dB,14.86,18mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/dx_sub_manual_d7f476d8-cc86-4d57-8aa5-ac8dc4cc9934.pdf?v=1767117912,249.98
+DX-W8F,https://dbdrive.net/products/dx-w8f-dx-8-4-ohm-dvc-shallow-subwoofer?,DB Drive,DX,Flat,8,250,500,Stamped Steel,"1.75 - 4Ohm  DVC","3.5 in.",49.99Hz,80.9 dB,13.08,18mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/DX_Shallow_Woofer_Manual_7c40b3fb-21df-436f-9ae5-3f6f133ce92f.pdf?v=1767117912,229.98
+DX-W10F,https://dbdrive.net/products/dx-w10f-dx-10-4-ohm-shallow-dvc-subwoofer?,DB Drive,DX,Flat,10,500,1000,Stamped Steel,"2.4 - 4Ohm  DVC","4.16 in.",28.56Hz,82.2 dB,21.54,18mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/DX_Shallow_Woofer_Manual_7c40b3fb-21df-436f-9ae5-3f6f133ce92f.pdf?v=1767117912,269.98
+DX-W12F,https://dbdrive.net/products/dx-w12f-dx-12-4-ohm-dvc-shallow-subwoofer?,DB Drive,DX,Flat,12,500,1000,Stamped Steel,"2.4 - 4Ohm  DVC","4.6 in.",28.56Hz,82.2 dB,21.54,18mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/DX_Shallow_Woofer_Manual_7c40b3fb-21df-436f-9ae5-3f6f133ce92f.pdf?v=1767117912,299.98
+X-W8D4,https://dbdrive.net/products/x-w8d4-x-series-8-4-ohm-dvc-subwoofer?,DB Drive,X,Standard,8,150,300,Stamped Steel,"1.5 in. - 4Ohm  DVC","4.09 in.",42.4Hz,84 dB,9.41,8.5mm,,119.98
+X-W10D4,https://dbdrive.net/products/d-x-w10d4-x-series-10in-4-ohm-dvc-subwoofer?,DB Drive,X,Standard,10,300,600,Stamped Steel,"1.5 in. - 4Ohm  DVC","4.84 in.",32.3Hz,85 dB,10.07,8.5mm,,129.98
+X-W12D4,https://dbdrive.net/products/x-w12d4-x-series-12in-4-ohm-dvc-subwoofer?,DB Drive,X,Standard,12,300,600,Stamped Steel,"1.5 in. - 4Ohm  DVC","5.55 in.",30.3Hz,87 dB,9.96,8.5mm,,149.98
+APW 10D4,https://dbdrive.net/products/apw10d4-10in-shallow-mount-marine-subwoofer?,DB Drive,APW,Flat,10,300,1000,Stamped Steel,"3 in. - 4Ohm  DVC","3.5 in.",33.94Hz,82.2 dB,14.05,,,299.95
+DRW8D4,https://drivencaraudio.com/product/drw8d4/,Driven,DRW,Standard,8,350,1000,Die-cast aluminum,"2 in. - 4Ohm  DVC","5.3 in.",55.71Hz,80.9 dB,10.55,12.5mm,https://drivencaraudio.com/wp-content/uploads/2022/05/DRW-Manual-Print_compressed.pdf,229.98
+DRW10D4,https://drivencaraudio.com/product/drw10d4/,Driven,DRW,Standard,10,500,2000,Die-cast aluminum,"3 in. - 4Ohm  DVC","6.15 in.",41.63Hz,82.7 dB,14.44,14mm,https://drivencaraudio.com/wp-content/uploads/2022/05/DRW-Manual-Print_compressed.pdf,289.98
+DRW12D4,https://drivencaraudio.com/product/drw12d4/,Driven,DRW,Standard,12,750,3000,Die-cast aluminum,"3 in. - 4Ohm  DVC","6.84 in.",40.93Hz,84.1 dB,13.68,14mm,https://drivencaraudio.com/wp-content/uploads/2022/05/DRW-Manual-Print_compressed.pdf,329.98
+DRW15D4,https://drivencaraudio.com/product/drw15d4/,Driven,DRW,Standard,15,750,3000,Die-cast aluminum,"3 in. - 4Ohm  DVC","7.94 in.",36.85Hz,86.2 dB,14.05,14mm,https://drivencaraudio.com/wp-content/uploads/2022/05/DRW-Manual-Print_compressed.pdf,399.98
+HWP8,https://dbdrive.net/products/hwp8-8in-4-ohm-dvc-woofer?,Hypnotic,HWP,Standard,8,500,1000,Stamped Steel,"2 in. - 4Ohm  DVC","5.82 in.",55.8Hz,83.9 dB,8.61,12.5mm,,249.98
+HWP10,https://dbdrive.net/products/hwp10-10in-4-ohm-dvc-woofer?,Hypnotic,HWP,Standard,10,1000,2000,Stamped Steel,"2.5 in. - 4Ohm  DVC","6.24 in.",51.9Hz,84.5 dB,8.06,15mm,,269.98
+HWP12,https://dbdrive.net/products/hwp12-12in-4-ohm-dvc-woofer?,Hypnotic,HWP,Standard,12,1000,2000,Stamped Steel,"2.5 in. - 4Ohm  DVC","6.9 in.",40.2Hz,86.1 dB,12.13,18mm,,299.98
+HWP15,https://dbdrive.net/products/hwp15-15in-4-ohm-dvc-woofer?,Hypnotic,HWP,Standard,15,1000,2000,Stamped Steel,"2.5 in. - 4Ohm  DVC","7.2 in.",32.8Hz,86.8 dB,12.57,20mm,,369.98
+HW12D4,https://dbdrive.net/products/hw12d4-12in-4-ohm-dvc-subwoofer?,Hypnotic,HW,Standard,12,300,1500,Stamped Steel,"2 in. - 4Ohm  DVC","5.31 in.",32.8Hz,86.1 dB,12.13,14.5mm,,129.98
+HEW10,https://dbdrive.net/products/hew10-4-ohm-svc-10in-subwoofer?,Hypnotic,HEW,Standard,10,150,900,Stamped Steel,"3 in. - 4Ohm  SVC","4.06 in.",35Hz,85 dB,14.8,10.5mm,,99.98
+HEW12D,https://dbdrive.net/products/hew12d-4-ohm-dvc-12in-subwoofer?,Hypnotic,HEW,Standard,12,150,900,Stamped Steel,"3 in. - 4Ohm  DVC","4.78 in.",34Hz,85.3 dB,28.5,20mm,,129.98
+G7 8.2,https://dbdrive.net/products/g7-8-2-g7-8in-woofer-with-2-ohm-dvc?,DB Drive,G7,Competition,8,1250,2500,Die-cast aluminum,"2.7 in. - 2Ohm  DVC","7.38 in.",48.94Hz,79.5 dB,18.34,20mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/G7_Manual_UPDATE_08_17_2023_copy.pdf?v=1739483603,599.98
+G7 8.4,https://dbdrive.net/products/g7-8-4-g7-8in-woofer-with-4-ohm-dvc?,DB Drive,G7,Competition,8,1250,2500,Die-cast aluminum,"2.7 in. - 4Ohm  DVC","7.38 in.",50.14Hz,79.8 dB,21.66,20mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/G7_Manual_UPDATE_08_17_2023_copy.pdf?v=1739483603,599.98
+G7 10.1,https://dbdrive.net/products/g7-10-1-10in-woofer-1-ohm-dvc,DB Drive,G7,Competition,10,4000,8000,Die-cast aluminum,"3 in. - 1Ohm  DVC","9 in.",34.03Hz,81.8 dB,11.98,35mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/G7_Manual_UPDATE_08_17_2023_copy.pdf?v=1739483603,1449.98
+G7 10.2,https://dbdrive.net/products/g7-10-2-10in-woofer-2-ohm-dvc?,DB Drive,G7,Competition,10,4000,8000,Die-cast aluminum,"3 in. - 2Ohm  DVC","9 in.",35.93Hz,81.2 dB,17.22,35mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/G7_Manual_UPDATE_08_17_2023_copy.pdf?v=1739483603,1449.98
+G7 12.1,https://dbdrive.net/products/g7-12-1-g7-12in-woofer-with-1-ohm-dvc?,DB Drive,G7,Competition,12,4000,8000,Die-cast aluminum,"3 in. - 1Ohm  DVC","9.6 in.",29.4Hz,82.7 dB,16.03,35mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/G7_Manual_UPDATE_08_17_2023_copy.pdf?v=1739483603,1499.98
+G7 12.2,https://dbdrive.net/products/g7-12-2-12in-woofer-with-2-ohm-dvc?,DB Drive,G7,Competition,12,4000,8000,Die-cast aluminum,"3 in. - 2Ohm  DVC","9.6 in.",30.37Hz,82 dB,19.61,35mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/G7_Manual_UPDATE_08_17_2023_copy.pdf?v=1739483603,1499.98
+G7 15.1,https://dbdrive.net/products/g7-15-1-15in-woofer-with-1-ohm-dvc?,DB Drive,G7,Competition,15,4000,8000,Die-cast aluminum,"3 in. - 1Ohm  DVC","11.75 in.",24.5Hz,83.7 dB,17.99,35mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/G7_Manual_UPDATE_08_17_2023_copy.pdf?v=1739483603,1699.98
+G7 15.2,https://dbdrive.net/products/g7-15-2-15in-woofer-with-2-ohm-dvc?,DB Drive,G7,Competition,15,4000,8000,Die-cast aluminum,"3 in. - 2Ohm  DVC","11.75 in.",23.5Hz,84.4 dB,19.6,35mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/G7_Manual_UPDATE_08_17_2023_copy.pdf?v=1739483603,1699.98
+G7 18.1,https://dbdrive.net/products/g7-18-1-18in-woofer-with-1-ohm-dvc?,DB Drive,G7,Competition,18,4000,8000,Die-cast aluminum,"3 in. - 1Ohm  DVC","12.4 in.",23.46Hz,85.9 dB,13.06,35mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/G7_Manual_UPDATE_08_17_2023_copy.pdf?v=1739483603,1999.98
+G7 18.2,https://dbdrive.net/products/g7-18-2-18in-woofer-with-2-ohm-dvc?,DB Drive,G7,Competition,18,4000,8000,Die-cast aluminum,"3 in. - 2Ohm  DVC","12.4 in.",27Hz,85.4 dB,13.06,35mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/G7_Manual_UPDATE_08_17_2023_copy.pdf?v=1739483603,1999.98
+EWX6NEO,https://dbdrive.net/products/ewx6neo-6-5in-subwoofer-neo-magnet-dvc,Euphoria,EWX - Neo,Standard,6.5,250,500,Die-cast aluminum,"1.5 in. - 4Ohm  DVC","4.22 in.",51Hz,78.8 dB,8.251,15mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/EWX6NEO-Manual_compressed_5c05e861-3272-414c-bb13-fb675ef8ff08.pdf?v=1738011286,269.98
+EWX8NEO,https://dbdrive.net/products/ewx8neo-8in-subwoofer-neo-magnet-dvc,Euphoria,EWX - Neo,Standard,8,300,600,Die-cast aluminum,"2 in. - 4Ohm  DVC","5.06 in.",50.26Hz,81.2 dB,8.911,15mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/EWX6NEO-Manual_compressed_5c05e861-3272-414c-bb13-fb675ef8ff08.pdf?v=1738011286,299.98
+EWXC12D4,https://dbdrive.net/products/ewxc12d4-12in-euphoria-woofer?,Euphoria,EWXC,Standard,12,2000,4000,Die-cast aluminum,"3 in. - 4Ohm  DVC","7.46 in.",34.63Hz,81.9 dB,20.06,20mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/EWXC-Manual_compressed-1_2.pdf?v=1738014008,649.95
+EWXC15D4,https://dbdrive.net/products/ewxc15d4-15in-euphoria-woofer?,Euphoria,EWXC,Standard,15,2000,4000,Die-cast aluminum,"3 in. - 4Ohm  DVC","7.81 in.",34.8Hz,87 dB,22.5,23mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/EWXC-Manual_compressed-1_2.pdf?v=1738014008,729.95
+EWXB8D2,https://dbdrive.net/products/ewxb8d2-8in-subwoofer-blackout-edition?,Euphoria,EWXB,Standard,8,600,1500,Die-cast aluminum,"2 in. - 2Ohm  DVC","5.31 in.",49.59Hz,82 dB,14.78,16.76mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/EWXB-Manual-compressed_dcb8659c-73b3-4659-8f96-dc3939da2739.pdf?v=1737732851,299.95
+EWXB8D4,https://dbdrive.net/products/ewxb8d4-8in-subwoofer-black-out-edition?,Euphoria,EWXB,Standard,8,600,1500,Die-cast aluminum,"2 in. - 4Ohm  DVC","5.31 in.",48.62Hz,81.9 dB,17.9,16.76mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/EWXB-Manual-compressed_dcb8659c-73b3-4659-8f96-dc3939da2739.pdf?v=1737732851,299.95
+EWXB10D2,https://dbdrive.net/products/ewxb10d2-10in-subwoofer-black-out-edition-dual-2-ohm?,Euphoria,EWXB,Standard,10,1000,2500,Die-cast aluminum,"3 in. - 2Ohm  DVC","5.47 in.",39.46Hz,82.7 dB,16.62,16.76mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/EWXB-Manual-compressed_dcb8659c-73b3-4659-8f96-dc3939da2739.pdf?v=1737732851,349.95
+EWXB10D4,https://dbdrive.net/products/ewxb10d4-10in-subwoofer-black-out-edition?,Euphoria,EWXB,Standard,10,1000,2500,Die-cast aluminum,"3 in. - 4Ohm  DVC","5.47 in.",38.46Hz,83.8 dB,23.61,17.78mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/EWXB-Manual-compressed_dcb8659c-73b3-4659-8f96-dc3939da2739.pdf?v=1737732851,349.95
+EWXB12D2,https://dbdrive.net/products/ewxb12d2-12in-subwoofer-black-out-edition-dual-2-ohm?,Euphoria,EWXB,Standard,12,1000,2500,Die-cast aluminum,"3 in. - 2Ohm  DVC","6.02 in.",36.98Hz,84.1 dB,17.02,16.76mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/EWXB-Manual-compressed_dcb8659c-73b3-4659-8f96-dc3939da2739.pdf?v=1737732851,399.95
+EWXB12D4,https://dbdrive.net/products/ewxb12d4-12in-subwoofer-black-edition?,Euphoria,EWXB,Standard,12,1000,2500,Die-cast aluminum,"3 in. - 4Ohm  DVC","6.02 in.",41.41Hz,83 dB,25.16,16.76mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/EWXB-Manual-compressed_dcb8659c-73b3-4659-8f96-dc3939da2739.pdf?v=1737732851,399.95
+EWXB15D2,https://dbdrive.net/products/ewxb15d2-15in-subwoofer-black-out-edition-dual-2-ohm?,Euphoria,EWXB,Standard,15,1000,2500,Die-cast aluminum,"3 in. - 2Ohm  DVC","7.4 in.",31.76Hz,86.4 dB,16.41,17.78mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/EWXB-Manual-compressed_dcb8659c-73b3-4659-8f96-dc3939da2739.pdf?v=1737732851,549.95
+EWXB15D4,https://dbdrive.net/products/ewxb15d4-15in-subwoofer-black-edition?,Euphoria,EWXB,Standard,15,1000,2500,Die-cast aluminum,"3 in. - 4Ohm  DVC","7.4 in.",35.8Hz,85.2 dB,25.02,17.78mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/EWXB-Manual-compressed_dcb8659c-73b3-4659-8f96-dc3939da2739.pdf?v=1737732851,549.95
+ERW8D4,https://dbdrive.net/products/erw8d4-8-diecast-4-ohm-dvc-350-watt-subwoofer?,Euphoria,ERW,Standard,8,400,800,Die-cast aluminum,"2 in. - 4Ohm  DVC","5.43 in.",45.14Hz,81.5 dB,19.82,12.5mm,,269.98
+ERW10D4,https://dbdrive.net/products/erw10d4-10-diecast-4-ohm-dvc-500-watt-subwoofer?,Euphoria,ERW,Standard,10,750,1500,Die-cast aluminum,"2.5 in. - 4Ohm  DVC","6.24 in.",37.41Hz,82 dB,23.18,18mm,,349.98
+ERW12D4,https://dbdrive.net/products/erw12d4-12-diecast-4-ohm-dvc-500-watt-subwoofer?,Euphoria,ERW,Standard,12,750,1500,Die-cast aluminum,"2.5 in. - 4Ohm  DVC","6.69 in.",30.5Hz,84.2 dB,22.41,22mm,,369.98
+ERFW8D4,https://dbdrive.net/products/erfw8d4-8-diecast-4-ohm-dvc-350-watt-shallow-subwoofer?,Euphoria,ERFW,Flat,8,350,700,Die-cast aluminum,"2 in. - 4Ohm  DVC","3.11 in.",47.09Hz,81 dB,14.63,10.5mm,,249.98
+ERFW10D4,https://dbdrive.net/products/erfw10d4-10-diecast-4-ohm-dvc-500-watt-shallow-subwoofer?,Euphoria,ERFW,Flat,10,600,1200,Die-cast aluminum,"2.5 in. - 4Ohm  DVC","3.68 in.",32.04Hz,81.2 dB,19.2,12.5mm,,299.98
+ERFW12D4,https://dbdrive.net/products/erfw12d4-12-diecast-4-ohm-dvc-500-watt-shallow-subwoofer?,Euphoria,ERFW,Flat,12,750,1500,Die-cast aluminum,"2.5 in. - 4Ohm  DVC","4.13 in.",28.05Hz,83.7 dB,20.41,12.5mm,,349.98
+ESW8D4,https://dbdrive.net/products/esw8d4-8-dual-4-ohm-subwoofer?,Euphoria,ESW,Standard,8,275,550,Stamped Steel,"2 in. - 4Ohm  DVC","4.18 in.",44.9Hz,81.38 dB,14.52,12.5mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/ESW_Manual_Final.pdf?v=1769445268,149.98
+ESW10D4,https://dbdrive.net/products/esw10d4-10-dual-4-ohm-subwoofer?,Euphoria,ESW,Standard,10,500,1000,Stamped Steel,"2.5 in. - 4Ohm  DVC","4.9 in.",33.25Hz,83.84 dB,16.85,18mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/ESW_Manual_Final.pdf?v=1769445268,169.98
+ESW12D4,https://dbdrive.net/products/esw12d4-12-dual-4-ohm-subwoofer?,Euphoria,ESW,Standard,12,500,1000,Stamped Steel,"2.5 in. - 4Ohm  DVC","5.27 in.",30.31Hz,84.78 dB,17.01,22mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/ESW_Manual_Final.pdf?v=1769445268,199.98
+QPW3000/8D4,https://dbdrive.net/products/qpw-3000-series-8-inch-4-ohm-dvc-subwoofer?,Quantium,QPW,Standard,8,350,1200,Stamped Steel,"2 in. - 4Ohm  DVC","4.55 in.",41.1Hz,84 dB,9.8,11.5mm,,169.98
+QPW3000/10D4,https://dbdrive.net/products/qpw3000-series-10-inch-4ohm-dvc-subwoofer,Quantium,QPW,Standard,10,750,3000,Stamped Steel,"2.5 in. - 4Ohm  DVC","5.91 in.",32.7Hz,84 dB,10.73,14.5mm,,229.98
+QPW3000/12D4,https://dbdrive.net/products/qpw-3000-series-12-inch-4-ohm-dvc-subwoofer?,Quantium,QPW,Standard,12,750,3000,Stamped Steel,"2.5 in. - 4Ohm  DVC","6.5 in.",30Hz,86 dB,10.56,18.5mm,,269.98
+EXW10CF,https://dbdrive.net/products/exw10cf-10in-xpert-ferrite-subwoofer-with-carbon-fiber-cone-2-ohm-dvc?,Xpert,EXW-F,Standard,10,1000,2000,Die-cast aluminum,"3 in. - 2Ohm  DVC","6.1 in.",41.33Hz,83.1 dB,22.16,24mm,,599.98
+EXW12CF,https://dbdrive.net/products/exw12cf-12in-xpert-ferrite-subwoofer-with-carbon-fiber-cone-2-ohm-dvc?,Xpert,EXW-F,Standard,12,1250,2500,Die-cast aluminum,"3 in. - 2Ohm  DVC","6.59 in.",37.72Hz,85.2 dB,21.64,24mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/EXW10CF-EXW12CF-Manual_compressed-1_1e58df24-2760-4b29-a0e4-61eebf9b0b11.pdf?v=1734360722,699.98
+EXW8NCF,https://dbdrive.net/products/exw8ncf-8in-carbon-fiber-neo-subwoofer?,Xpert,EXW-Neo,Standard,8,1000,2000,Die-cast aluminum,"2 in. - 4Ohm  DVC","5.41 in.",52Hz,82.1 dB,11,20mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/EXW8NCF-EXW10NCF-Manual_compressed_1.pdf?v=1737989855,699.99
+EXW10NCF,https://dbdrive.net/products/exw10ncf-10in-neo-carbon-fiber-woofer?,Xpert,EXW-Neo,Standard,10,1250,2500,Die-cast aluminum,"2.5 in. - 4Ohm  DVC","6.25 in.",42.81Hz,84.2 dB,27.22,28mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/EXW8NCF-EXW10NCF-Manual_compressed_1.pdf?v=1737989855,899.98
+EXFW10NCF,https://dbdrive.net/products/exfw10ncf-10in-carbon-neo-flat-woofer?,Xpert,EXFW,Flat,10,400,1000,Die-cast aluminum,"2 in. - 4Ohm  DVC","3.54 in.",35.81Hz,84.1 dB,32.29,10mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/EXFW10NCF-EXFW12NCF-Manual_compressed_6e93e961-29d6-44c2-915a-fc86cac5d4e5.pdf?v=1737740629,649.98
+EXFW12NCF,https://dbdrive.net/products/exfw12ncf-12in-carbon-neo-flat-woofer?,Xpert,EXFW,Flat,12,500,1200,Die-cast aluminum,"2.5 in. - 4Ohm  DVC","4.19 in.",33.79Hz,86.3 dB,30.8,10mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/EXFW10NCF-EXFW12NCF-Manual_compressed_6e93e961-29d6-44c2-915a-fc86cac5d4e5.pdf?v=1737740629,699.98
+EX10NMB-CFXLV2,https://dbdrive.net/products/ex10nmb-cfxlv2-limited-edition-carbon-fiber-10in-midbass-with-3in-vc?,Xpert,EXMB,Mid-Bass,10,800,1600,Die-cast aluminum,"3 in. - 4Ohm  DVC","4.64 in.",78.7Hz,93 dB,,,,599.99
+EX8NMB-CFV2,https://dbdrive.net/products/ex8nmb-cfv2-8in-neo-carbon-fiber-mid-bass?,Xpert,EXMB,Mid-Bass,8,300,600,Die-cast aluminum,"2 in. - 4Ohm  DVC","3.77 in.",57.62Hz,93.2 dB,,,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/EX8NMB-CFV2_-_Insert_Sheet_1.pdf?v=1735839334,399.98
+EX10NMB,https://dbdrive.net/products/ex10nmb-10in-die-cast-neo-midbass-driver?,Xpert,EXMB,Mid-Bass,10,400,800,Die-cast aluminum,"2.5 in. - 4Ohm  DVC","4.27 in.",40Hz,92 dB,11.9,9mm,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/EX10NMB_-_Insert_Sheet_1.pdf?v=1738075203,469.98`;
+
+// ── PARSE CSV ──────────────────────────────────────────
+function parseCSV(csv) {
+  const lines = csv.trim().split('\n');
+  const headers = lines[0].split(',').map(h => h.trim());
+  const result = [];
+  for (let i = 1; i < lines.length; i++) {
+    const row = [];
+    let field = '', inQ = false;
+    for (let ch of lines[i] + ',') {
+      if (ch === '"') { inQ = !inQ; }
+      else if (ch === ',' && !inQ) {
+        row.push(field.startsWith('"') && field.endsWith('"') ? field.slice(1,-1) : field.trim());
+        field = '';
+      } else field += ch;
+    }
+    if (row.length === headers.length) {
+      const obj = {};
+      headers.forEach((h,idx) => obj[h] = (row[idx]||'').trim());
+      result.push(obj);
+    }
+  }
+  return result;
+}
+
+// ── EXTRACT OHM from VC Spec ─────────────────────────
+function extractOhm(vcSpec) {
+  const m = vcSpec.match(/(\d+(?:\.\d+)?)\s*Ohm/i);
+  return m ? m[1] + ' Ohm' : '';
+}
+
+// ── NUMERIC HELPERS ───────────────────────────────────
+function numVal(str) {
+  if (!str) return NaN;
+  const m = String(str).match(/[\d.]+/);
+  return m ? parseFloat(m[0]) : NaN;
+}
+
+// ── STATE ─────────────────────────────────────────────
+let allData = parseCSV(rawCSV);
+let filteredData = [];
+let sortKey = null, sortAsc = true;
+let selectedParts = new Set();
+let compareExpanded = false;
+
+// ── POPULATE DROPDOWNS ────────────────────────────────
+function populateDropdowns() {
+  const selects = {
+    brand: 'Brand', size: 'Size'
+  };
+  for (const [id, key] of Object.entries(selects)) {
+    const el = document.getElementById(id);
+    const cur = el.value;
+    el.innerHTML = '<option value="">All</option>';
+    const vals = [...new Set(allData.map(r => (r[key]||'').trim()).filter(Boolean))]
+      .sort((a,b) => a.localeCompare(b, undefined, {numeric:true}));
+    vals.forEach(v => {
+      const o = document.createElement('option');
+      o.value = v; o.textContent = v; el.appendChild(o);
+    });
+    el.value = cur;
+  }
+  // Ohm dropdown
+}
+populateDropdowns();
+
+// ── FILTER & RENDER ───────────────────────────────────
+function applyFilters() {
+  const term     = document.getElementById('search').value.trim().toLowerCase();
+  const brand    = document.getElementById('brand').value;
+  const size     = document.getElementById('size').value;
+  const depthMax = parseFloat(document.getElementById('depthMax').value);
+  const rmsMin   = parseFloat(document.getElementById('rmsMin').value);
+  const peakMax  = parseFloat(document.getElementById('peakMax').value);
+  const msrpMin  = parseFloat(document.getElementById('msrpMin').value);
+  const msrpMax  = parseFloat(document.getElementById('msrpMax').value);
+
+  filteredData = allData.filter(r => {
+    if (term && !Object.values(r).some(v => String(v).toLowerCase().includes(term))) return false;
+    if (brand  && (r.Brand||'').trim() !== brand) return false;
+    if (size   && r.Size !== size) return false;
+    if (!isNaN(depthMax) && numVal(r['Mounting Depth']) > depthMax) return false;
+    if (!isNaN(rmsMin)   && parseFloat(r['RMS Power']) < rmsMin) return false;
+    if (!isNaN(peakMax)  && parseFloat(r['Peak Power']) > peakMax) return false;
+    if (!isNaN(msrpMin)  && parseFloat(r['MSRP']) < msrpMin) return false;
+    if (!isNaN(msrpMax)  && parseFloat(r['MSRP']) > msrpMax) return false;
+    return true;
+  });
+
+  // sort
+  if (sortKey) {
+    filteredData = [...filteredData].sort((a,b) => {
+      let va = a[sortKey]||'', vb = b[sortKey]||'';
+      const na = numVal(va), nb = numVal(vb);
+      if (!isNaN(na) && !isNaN(nb) && na !== nb) return sortAsc ? na-nb : nb-na;
+      va = va.toString().toLowerCase(); vb = vb.toString().toLowerCase();
+      return sortAsc ? va.localeCompare(vb) : vb.localeCompare(va);
+    });
+  }
+
+  renderTable();
+}
+
+function renderTable() {
+  const tbody = document.getElementById('tableBody');
+  const noRes = document.getElementById('noResults');
+  const countEl = document.getElementById('count');
+
+  tbody.innerHTML = '';
+
+  if (filteredData.length === 0) {
+    noRes.style.display = 'block';
+    countEl.innerHTML = '<strong>0</strong> subwoofers found';
+    return;
+  }
+  noRes.style.display = 'none';
+  countEl.innerHTML = `Showing <strong>${filteredData.length}</strong> of <strong>${allData.length}</strong> subwoofers`;
+
+  filteredData.forEach(row => {
+    const tr = document.createElement('tr');
+    const part = row['Part #'];
+    if (selectedParts.has(part)) tr.classList.add('selected');
+
+    // checkbox
+    const tdCb = document.createElement('td');
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = selectedParts.has(part);
+    cb.addEventListener('change', () => toggleCompare(part, cb.checked, tr));
+    tdCb.appendChild(cb);
+    tr.appendChild(tdCb);
+
+    // Part #
+    const tdPart = document.createElement('td');
+    const url = row['Product Page URL'];
+    if (url && url.startsWith('http')) {
+      const a = document.createElement('a');
+      a.href = url; a.target = '_blank'; a.textContent = part;
+      tdPart.appendChild(a);
+    } else tdPart.textContent = part;
+    tr.appendChild(tdPart);
+
+    ['Brand','Series','Woofer Type','Size','RMS Power','Peak Power',
+     'Basket Type','Full VC Spec','Mounting Depth','FS (Hz)','SPL (DB)','BL','Xmax'
+    ].forEach(k => {
+      const td = document.createElement('td');
+      td.textContent = row[k] || '—';
+      tr.appendChild(td);
+    });
+
+    // Manual
+    const tdM = document.createElement('td');
+    const mu = row["Owner's Manuals"];
+    if (mu && mu.startsWith('http')) {
+      const a = document.createElement('a'); a.href = mu; a.target = '_blank'; a.textContent = 'PDF';
+      tdM.appendChild(a);
+    } else tdM.textContent = '—';
+    tr.appendChild(tdM);
+
+    // MSRP
+    const tdP = document.createElement('td');
+    tdP.textContent = row['MSRP'] ? '$' + parseFloat(row['MSRP']).toFixed(2) : '—';
+    tr.appendChild(tdP);
+
+    tbody.appendChild(tr);
+  });
+
+  // sync scroll
+  syncScrollWidth();
+  updateSelectAll();
+}
+
+// ── SELECT ALL ────────────────────────────────────────
+document.getElementById('selectAll').addEventListener('change', function() {
+  const checked = this.checked;
+  filteredData.forEach(r => {
+    const p = r['Part #'];
+    if (checked) selectedParts.add(p);
+    else selectedParts.delete(p);
+  });
+  renderTable();
+  updateComparePanel();
+});
+
+function updateSelectAll() {
+  const sa = document.getElementById('selectAll');
+  const visible = filteredData.map(r => r['Part #']);
+  const allChecked = visible.length > 0 && visible.every(p => selectedParts.has(p));
+  sa.checked = allChecked;
+  sa.indeterminate = !allChecked && visible.some(p => selectedParts.has(p));
+}
+
+// ── COMPARE ───────────────────────────────────────────
+function toggleCompare(part, on, tr) {
+  if (on) selectedParts.add(part);
+  else selectedParts.delete(part);
+  if (tr) tr.classList.toggle('selected', on);
+  updateSelectAll();
+  updateComparePanel();
+}
+
+const COMPARE_FIELDS = [
+  ['Brand','Brand'], ['Series','Series'], ['Type','Woofer Type'],
+  ['Size','Size'], ['RMS (W)','RMS Power'], ['Peak (W)','Peak Power'],
+  ['Basket','Basket Type'], ['VC Spec','Full VC Spec'],
+  ['Mount Depth','Mounting Depth'], ['FS (Hz)','FS (Hz)'],
+  ['SPL (dB)','SPL (DB)'], ['BL','BL'], ['Xmax','Xmax'], ['MSRP ($)','MSRP']
+];
+
+// Fields where higher = better
+const HIGHER_BETTER = new Set(['RMS Power','Peak Power','SPL (DB)','BL','Xmax']);
+// Fields where lower = better
+const LOWER_BETTER  = new Set(['Mounting Depth','FS (Hz)','MSRP']);
+
+function updateComparePanel() {
+  const panel = document.getElementById('comparePanel');
+  const chipsEl = document.getElementById('compareChips');
+  const countEl2 = document.getElementById('compareCount');
+  const n = selectedParts.size;
+
+  if (n === 0) {
+    panel.style.display = 'none';
+    countEl2.style.display = 'none';
+    if (compareExpanded) { compareExpanded = false; toggleCompareBody(false); }
+    return;
+  }
+
+  panel.style.display = 'block';
+  countEl2.style.display = 'inline';
+  countEl2.textContent = `${n} selected for compare`;
+
+  // chips
+  chipsEl.innerHTML = '';
+  [...selectedParts].forEach(part => {
+    const chip = document.createElement('span');
+    chip.className = 'compare-chip';
+    chip.innerHTML = `${part} <span class="x">✕</span>`;
+    chip.addEventListener('click', () => {
+      selectedParts.delete(part);
+      renderTable();
+      updateComparePanel();
+    });
+    chipsEl.appendChild(chip);
+  });
+
+  if (compareExpanded) renderCompareTable();
+}
+
+function renderCompareTable() {
+  const body = document.getElementById('compareBody');
+  const rows = [...selectedParts].map(p => allData.find(r => r['Part #'] === p)).filter(Boolean);
+  if (rows.length === 0) { body.innerHTML = ''; return; }
+
+  let html = '<table class="compare-table"><thead><tr><th>Spec</th>';
+  rows.forEach(r => {
+    const url = r['Product Page URL'];
+    const label = url && url.startsWith('http')
+      ? `<a href="${url}" target="_blank" style="color:#fff;">${r['Part #']}</a>`
+      : r['Part #'];
+    html += `<th>${label}<span class="remove-col" data-part="${r['Part #']}">Remove</span></th>`;
+  });
+  html += '</tr></thead><tbody>';
+
+  COMPARE_FIELDS.forEach(([label, key]) => {
+    html += `<tr><th>${label}</th>`;
+    const vals = rows.map(r => r[key] || '');
+    const nums = vals.map(v => numVal(v));
+    const allNum = nums.every(n => !isNaN(n));
+
+    let bestIdx = -1;
+    if (allNum && rows.length > 1) {
+      if (HIGHER_BETTER.has(key)) bestIdx = nums.indexOf(Math.max(...nums));
+      else if (LOWER_BETTER.has(key)) bestIdx = nums.indexOf(Math.min(...nums));
+    }
+
+    vals.forEach((v, i) => {
+      const cls = i === bestIdx ? ' class="best"' : '';
+      const display = key === 'MSRP' && v ? '$' + parseFloat(v).toFixed(2) : (v || '—');
+      html += `<td${cls}>${display}</td>`;
+    });
+    html += '</tr>';
+  });
+
+  // Manual row
+  html += '<tr><th>Manual</th>';
+  rows.forEach(r => {
+    const mu = r["Owner's Manuals"];
+    html += `<td>${mu && mu.startsWith('http') ? `<a href="${mu}" target="_blank">PDF</a>` : '—'}</td>`;
+  });
+  html += '</tr></tbody></table>';
+
+  body.innerHTML = html;
+
+  // remove col buttons
+  body.querySelectorAll('.remove-col').forEach(btn => {
+    btn.addEventListener('click', () => {
+      selectedParts.delete(btn.dataset.part);
+      renderTable();
+      updateComparePanel();
+    });
+  });
+}
+
+function toggleCompareBody(force) {
+  compareExpanded = typeof force === 'boolean' ? force : !compareExpanded;
+  const body = document.getElementById('compareBody');
+  const btn  = document.getElementById('toggleCompareView');
+  if (compareExpanded) {
+    body.style.display = 'block';
+    btn.textContent = 'Hide Table';
+    renderCompareTable();
+  } else {
+    body.style.display = 'none';
+    btn.textContent = 'Compare';
+  }
+}
+
+document.getElementById('toggleCompareView').addEventListener('click', () => toggleCompareBody());
+document.getElementById('clearCompare').addEventListener('click', () => {
+  selectedParts.clear();
+  compareExpanded = false;
+  toggleCompareBody(false);
+  renderTable();
+  updateComparePanel();
+});
+
+// ── AUTOCOMPLETE ──────────────────────────────────────
+let acIndex = -1;
+const searchEl = document.getElementById('search');
+const acList   = document.getElementById('acList');
+
+function showAC() {
+  const term = searchEl.value.trim().toLowerCase();
+  if (!term) { acList.classList.remove('show'); return; }
+  const seen = new Set();
+  const suggs = [];
+  const addSugg = (val, type) => {
+    const key = type + ':' + val;
+    if (!seen.has(key) && val.toLowerCase().includes(term)) {
+      seen.add(key); suggs.push({val, type});
+    }
+  };
+  allData.forEach(r => addSugg(r['Part #'], 'Part #'));
+  allData.forEach(r => addSugg((r.Brand||'').trim(), 'Brand'));
+  allData.forEach(r => addSugg((r.Series||'').trim(), 'Series'));
+  const top = suggs.slice(0, 8);
+  if (!top.length) { acList.classList.remove('show'); return; }
+
+  acList.innerHTML = top.map((s,i) => {
+    const hi = s.val.replace(new RegExp(`(${term.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')})`, 'gi'), '<em>$1</em>');
+    const tag = s.type !== 'Part #' ? `<span class="ac-tag">${s.type}</span>` : '';
+    return `<div class="ac-item${i===acIndex?' active':''}" data-val="${s.val}">${hi}${tag}</div>`;
+  }).join('');
+  acList.classList.add('show');
+  acList.querySelectorAll('.ac-item').forEach(item => {
+    item.addEventListener('click', () => {
+      searchEl.value = item.dataset.val;
+      acList.classList.remove('show'); acIndex = -1;
+      applyFilters();
+    });
+  });
+}
+
+searchEl.addEventListener('input', () => { acIndex = -1; showAC(); applyFilters(); });
+searchEl.addEventListener('keydown', e => {
+  const items = acList.querySelectorAll('.ac-item');
+  if (!acList.classList.contains('show') || !items.length) return;
+  if (e.key === 'ArrowDown') { e.preventDefault(); acIndex = Math.min(acIndex+1, items.length-1); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); acIndex = Math.max(acIndex-1, 0); }
+  else if (e.key === 'Enter' && acIndex >= 0) {
+    searchEl.value = items[acIndex].dataset.val;
+    acList.classList.remove('show'); acIndex = -1; applyFilters(); return;
+  } else if (e.key === 'Escape') { acList.classList.remove('show'); acIndex = -1; return; }
+  items.forEach((it,i) => it.classList.toggle('active', i===acIndex));
+});
+document.addEventListener('click', e => {
+  if (!searchEl.contains(e.target) && !acList.contains(e.target)) {
+    acList.classList.remove('show'); acIndex = -1;
+  }
+});
+
+// ── SORT ──────────────────────────────────────────────
+document.querySelectorAll('th[data-sort]').forEach(th => {
+  th.addEventListener('click', () => {
+    const k = th.dataset.sort;
+    if (sortKey === k) sortAsc = !sortAsc; else { sortKey = k; sortAsc = true; }
+    document.querySelectorAll('th[data-sort]').forEach(t => {
+      const base = t.dataset.label || t.textContent.replace(/ [▲▼]$/,'');
+      t.dataset.label = base;
+      if (t.dataset.sort === sortKey) {
+        t.textContent = base + (sortAsc?' ▲':' ▼'); t.classList.add('sorted');
+      } else { t.textContent = base; t.classList.remove('sorted'); }
+    });
+    applyFilters();
+  });
+});
+
+// ── CLEAR ─────────────────────────────────────────────
+document.getElementById('clearFilters').addEventListener('click', () => {
+  ['search','depthMax','rmsMin','peakMax','msrpMin','msrpMax']
+    .forEach(id => document.getElementById(id).value = '');
+  ['brand','size']
+    .forEach(id => document.getElementById(id).value = '');
+  applyFilters();
+});
+
+
+
+// ── FILTER LISTENERS ──────────────────────────────────
+['search','depthMax','rmsMin','peakMax','msrpMin','msrpMax']
+  .forEach(id => document.getElementById(id).addEventListener('input', applyFilters));
+['brand','size']
+  .forEach(id => document.getElementById(id).addEventListener('change', applyFilters));
+
+// ── SCROLL SYNC ───────────────────────────────────────
+const topScroll = document.getElementById('topScroll');
+const topScrollInner = document.getElementById('topScrollInner');
+const tableWrap = document.getElementById('tableWrap');
+
+function syncScrollWidth() {
+  const t = document.getElementById('resultsTable');
+  if (t) topScrollInner.style.width = t.scrollWidth + 'px';
+}
+topScroll.addEventListener('scroll', () => tableWrap.scrollLeft = topScroll.scrollLeft);
+tableWrap.addEventListener('scroll', () => topScroll.scrollLeft = tableWrap.scrollLeft);
+window.addEventListener('resize', syncScrollWidth);
+
+// ── INIT ──────────────────────────────────────────────
+applyFilters();
+setTimeout(syncScrollWidth, 100);
+</script>
+</body>
+</html>
