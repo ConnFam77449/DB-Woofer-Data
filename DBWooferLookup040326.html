@@ -333,6 +333,11 @@
     </div>
 
     <div class="filter-group">
+      <label>Series</label>
+      <select id="series"><option value="">All</option></select>
+    </div>
+
+    <div class="filter-group">
       <label>Size (in)</label>
       <select id="size"><option value="">All</option></select>
     </div>
@@ -525,7 +530,7 @@ HWP15,https://dbdrive.net/products/hwp15-15in-4-ohm-dvc-woofer?variant=509291769
 HWP8,https://dbdrive.net/products/hwp8-8in-4-ohm-dvc-woofer?variant=50929177002259,Hypnotic,HWP,Standard,8,500,1000,Stamped Steel,"2"" - 4Ω  DVC","5.82""",55.868,82,8.615,12,0.21,0.642,0.728,76.65,Sealed or Ported,,249.98
 QPW3000/10D4,https://dbdrive.net/products/qpw3000-series-10-inch-4ohm-dvc-subwoofer,Quantium,QPW,Standard,10,750,3000,Stamped Steel,"2.5"" - 4Ω  DVC","5.91""",32.7,82.9,10.73,12,0.71,0.54,0.61,53.61,Sealed or Ported,,229.98
 QPW3000/12D4,https://dbdrive.net/products/qpw-3000-series-12-inch-4-ohm-dvc-subwoofer?srsltid=AfmBOoq7R7CekT00frZGJcd_dgcC_U8h83F4Aq8w2E_tPjmNFckaeMHw,Quantium,QPW,Standard,12,750,3000,Stamped Steel,"2.5"" - 4Ω  DVC","6.5""",30,86,10.558,12,1.695,0.58,0.654,45.87,Sealed,,269.98
-QPW3000/8D4,https://dbdrive.net/products/qpw-3000-series-8-inch-4-ohm-dvc-subwoofer?srsltid=AfmBOopRhFRhjrbWKsdzEjWNZf3vrogXv5PvP-171Mla99rp_H3dBFY9,Quantium,QPW,Standard,5,350,1200,Stamped Steel,"2"" - 4Ω  DVC","4.55""",41.1,84,9.8,11,0.282,0.4,0.44,93.41,Sealed or Ported,,169.98
+QPW3000/8D4,https://dbdrive.net/products/qpw-3000-series-8-inch-4-ohm-dvc-subwoofer?srsltid=AfmBOopRhFRhjrbWKsdzEjWNZf3vrogXv5PvP-171Mla99rp_H3dBFY9,Quantium,QPW,Standard,8,350,1200,Stamped Steel,"2"" - 4Ω  DVC","4.55""",41.1,84,9.8,11,0.282,0.4,0.44,93.41,Sealed or Ported,,169.98
 SPF10D4,https://dbdrive.net/products/spf10d4-10in-4-ohm-dvc-shallow-subwoofer?srsltid=AfmBOoo45LR_Ax1twPOx2xBovM1qZEKVSl3Ghgj6mIn2Z3IEBqAtK0WH,DB Drive,Speed,Flat,10,300,1000,Stamped Steel,"2.5"" - 4Ω  DVC","3.5""",34.798,85.2,11.556,9,1.223,0.545,0.673,40.73,Sealed,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/SPF10D4-SPF12D4-Manual.pdf?v=1721248702,269.95
 SPF12D4,https://dbdrive.net/products/spf12d4-12in-4-ohm-dvc-shallow-subwoofer?srsltid=AfmBOorWMdGEtTTV36r4FOmddBUKc97J8rN7SsSquBOsydHzdOu_awuk,DB Drive,Speed,Flat,12,300,1000,Stamped Steel,"2.5"" - 4Ω  DVC","3.5""",23.171,85.8,17.739,9,4.131,0.531,0.584,39.67,Sealed,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/SPF10D4-SPF12D4-Manual.pdf?v=1721248702,299.95
 X-W10D4,https://dbdrive.net/products/d-x-w10d4-x-series-10in-4-ohm-dvc-subwoofer?srsltid=AfmBOoq1FreL05FWX5xpITHARGn3J81JZIe1-1fojYJho5VogyOiFhXb,DB Drive,X,Standard,10,300,600,Stamped Steel,"1.5"" - 4Ω  DVC","4.84""",32.3,85,10.07,8.5,0.941,0.45,0.5,64.6,Sealed or Ported,,129.98
@@ -579,7 +584,7 @@ let compareExpanded = false;
 // ── POPULATE DROPDOWNS ────────────────────────────────
 function populateDropdowns() {
   const selects = {
-    brand: 'Brand', size: 'Size'
+    brand: 'Brand', series: 'Series', size: 'Size'
   };
   for (const [id, key] of Object.entries(selects)) {
     const el = document.getElementById(id);
@@ -601,6 +606,7 @@ populateDropdowns();
 function applyFilters() {
   const term     = document.getElementById('search').value.trim().toLowerCase();
   const brand    = document.getElementById('brand').value;
+  const series   = document.getElementById('series').value;
   const size     = document.getElementById('size').value;
   const depthMax = parseFloat(document.getElementById('depthMax').value);
   const rmsMin   = parseFloat(document.getElementById('rmsMin').value);
@@ -611,6 +617,7 @@ function applyFilters() {
   filteredData = allData.filter(r => {
     if (term && !Object.values(r).some(v => String(v).toLowerCase().includes(term))) return false;
     if (brand  && (r.Brand||'').trim() !== brand) return false;
+    if (series && (r.Series||'').trim() !== series) return false;
     if (size   && r.Size !== size) return false;
     if (!isNaN(depthMax) && numVal(r['Mounting Depth']) > depthMax) return false;
     if (!isNaN(rmsMin)   && parseFloat(r['RMS Power']) < rmsMin) return false;
@@ -974,7 +981,7 @@ document.querySelectorAll('th[data-sort]').forEach(th => {
 document.getElementById('clearFilters').addEventListener('click', () => {
   ['search','depthMax','rmsMin','peakMax','msrpMin','msrpMax']
     .forEach(id => document.getElementById(id).value = '');
-  ['brand','size']
+  ['brand','series','size']
     .forEach(id => document.getElementById(id).value = '');
   applyFilters();
 });
@@ -994,7 +1001,7 @@ tsBtn.addEventListener('click', () => {
 // ── FILTER LISTENERS ──────────────────────────────────
 ['search','depthMax','rmsMin','peakMax','msrpMin','msrpMax']
   .forEach(id => document.getElementById(id).addEventListener('input', applyFilters));
-['brand','size']
+['brand','series','size']
   .forEach(id => document.getElementById(id).addEventListener('change', applyFilters));
 
 // ── SCROLL SYNC ───────────────────────────────────────
