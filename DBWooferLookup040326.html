@@ -75,8 +75,8 @@
       font-size: 0.72em;
       font-weight: 600;
       color: var(--text-muted);
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
+      text-transform: none;
+      letter-spacing: 0.02em;
     }
     .filter-group input,
     .filter-group select {
@@ -179,8 +179,8 @@
       color: #fff;
       font-weight: 700;
       font-size: 0.9em;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
+      text-transform: none;
+      letter-spacing: 0.02em;
       cursor: pointer;
       position: sticky; top: 0; z-index: 2;
       user-select: none;
@@ -251,7 +251,7 @@
     .compare-table tbody th {
       background: var(--bg); color: var(--text);
       font-weight: 700; font-size: 0.9em;
-      text-transform: uppercase; letter-spacing: 0.04em;
+      text-transform: none; letter-spacing: 0.02em;
       position: sticky; left: 0; z-index: 1;
       cursor: default; text-align: center;
     }
@@ -292,11 +292,14 @@
     .btn-ts:hover { background: var(--blue-light); }
     .btn-ts.active { background: var(--blue); color: #fff; }
 
+    .mobile-break { display: none; }
+
     /* mobile */
     @media (max-width: 768px) {
       .scroll-hint { display: block; }
       .filters { grid-template-columns: 1fr 1fr; }
       th, td { font-size: 0.75em; padding: 7px 9px; }
+      .mobile-break { display: block; }
     }
     @media (max-width: 480px) {
       .filters { grid-template-columns: 1fr; }
@@ -317,7 +320,9 @@
   <div class="filters">
     <div class="filter-actions">
       <button class="btn btn-red" id="clearFilters">Clear All Filters</button>
-
+      <span style="font-size:0.9em; color:var(--text-muted); font-weight:800;">
+        Not seeing the results you expected?<br class="mobile-break"/> Click <span style="color:var(--red);">Clear All Filters</span> and start again.
+      </span>
     </div>
 
     <div class="filter-group" style="grid-column: span 2;">
@@ -341,6 +346,11 @@
     <div class="filter-group">
       <label>Size (in)</label>
       <select id="size"><option value="">All</option></select>
+    </div>
+
+    <div class="filter-group">
+      <label>Voice Coil Type</label>
+      <select id="vcType"><option value="">All</option></select>
     </div>
 
     <div class="filter-group">
@@ -372,7 +382,7 @@
   <!-- COUNT BAR -->
   <div class="count-bar">
     <span id="count">Showing all entries</span>
-    <span style="font-size:0.84em; color:var(--red); font-weight:700;">&#9650;&#9650;&#9650; You can use <span style="text-decoration:underline; text-underline-offset:3px;">Any</span> or <span style="text-decoration:underline; text-underline-offset:3px;">All</span> the filters above to narrow results below &#9650;&#9650;&#9650;</span>
+    <span style="font-size:1em; color:var(--red); font-weight:700;">&#9650;&#9650;&#9650; You can use <span style="text-decoration:underline; text-underline-offset:3px;">Any</span> or <span style="text-decoration:underline; text-underline-offset:3px;">All</span> the filters above to narrow results below &#9650;&#9650;&#9650;</span>
     <div style="display:flex; align-items:center; gap:8px;">
       <button class="btn-ts" id="tsToggle">Show T/S Parameters</button>
       <span id="compareCount" style="display:none; color: var(--blue); font-weight: 600;"></span>
@@ -381,21 +391,22 @@
 
   <!-- COMPARE PANEL (inline) -->
   <div id="comparePanel" style="display:none; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); margin-bottom: 10px; overflow: hidden;">
-    <div class="compare-header">
-      <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
-        <h2>Compare Selected</h2>
-        <div class="compare-bar" id="compareChips"></div>
-      </div>
-      <div class="compare-header-right">
+    <div class="compare-header" style="flex-direction:column; align-items:flex-start;">
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; width:100%; justify-content:space-between;">
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <h2>Compare Selected</h2>
+          <button class="compare-toggle-btn" id="toggleCompareView">Compare</button>
+          <button class="btn btn-red" id="clearCompare" style="padding:5px 12px; font-size:0.78em;">Clear Comparison</button>
+        </div>
         <button class="btn-ts" id="compareTsToggle">Show T/S Parameters</button>
-        <button class="compare-toggle-btn" id="toggleCompareView">Compare</button>
-        <button class="btn btn-red" id="clearCompare" style="padding:5px 12px; font-size:0.78em;">Clear All</button>
       </div>
+      <div class="compare-bar" id="compareChips" style="margin-top:6px;"></div>
     </div>
     <div class="compare-body" id="compareBody" style="display:none;"></div>
   </div>
 
   <div class="scroll-hint">← Swipe left/right to see all columns →</div>
+  <div style="margin-bottom:4px; font-size:0.84em; font-weight:700; color:var(--red);">▼▼▼ Check the Boxes Below to Compare Part Numbers.</div>
   <div class="top-scroll" id="topScroll"><div class="top-scroll-inner" id="topScrollInner"></div></div>
 
   <div class="table-wrap" id="tableWrap">
@@ -442,9 +453,9 @@ DRW10D4,https://drivencaraudio.com/product/drw10d4/,Driven,DRW,Standard,10,500,2
 DRW12D4,https://drivencaraudio.com/product/drw12d4/,Driven,DRW,Standard,12,750,3000,Die-cast aluminum,"3"" - 4Ω  DVC","6.84""",40.93,84.1,13.679,14,0.64,0.621,0.739,55.39,Sealed or Ported,https://drivencaraudio.com/wp-content/uploads/2022/05/DRW-Manual-Print_compressed.pdf,329.98
 DRW15D4,https://drivencaraudio.com/product/drw15d4/,Driven,DRW,Standard,15,750,3000,Die-cast aluminum,"3"" - 4Ω  DVC","7.94""",36.85,86.2,14.052,14,1.53,0.657,0.809,45.55,Sealed,https://drivencaraudio.com/wp-content/uploads/2022/05/DRW-Manual-Print_compressed.pdf,399.98
 DRW8D4,https://drivencaraudio.com/product/drw8d4/,Driven,DRW,Standard,8,350,1000,Die-cast aluminum,"2"" - 4Ω  DVC","5.3""",55.71,80.9,10.55,12.5,0.12,0.675,0.757,73.59,Sealed or Ported,https://drivencaraudio.com/wp-content/uploads/2022/05/DRW-Manual-Print_compressed.pdf,229.98
-DX-W10F,https://dbdrive.net/products/dx-w10f-dx-10-4-ohm-shallow-dvc-subwoofer?srsltid=AfmBOooolBzOKqJ88bRiFLSMz9fatiKsK6GMI-DlGWInbAjqTka47Gnj,DB Drive,DX,Flat,10,500,1000,Stamped Steel,2.4 - 4Ω  DVC,"4.16""",42.756,84.1,12.774,18,0.78,0.824,1.04,27.46,Sealed,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/DX_Shallow_Woofer_Manual_7c40b3fb-21df-436f-9ae5-3f6f133ce92f.pdf?v=1767117912,269.98
-DX-W12F,https://dbdrive.net/products/dx-w12f-dx-12-4-ohm-dvc-shallow-subwoofer?srsltid=AfmBOoolf3dMdvTdT5SzdxC65eEXFZZmtlz2mt5gecaRY_j0GM_SNRjD,DB Drive,DX,Flat,12,500,1000,Stamped Steel,2.4 - 4Ω  DVC,"4.6""",31.936,87.2,18.52,18,2.22,0.505,0.596,47.92,Sealed,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/DX_Shallow_Woofer_Manual_7c40b3fb-21df-436f-9ae5-3f6f133ce92f.pdf?v=1767117912,299.98
-DX-W8F,https://dbdrive.net/products/dx-w8f-dx-8-4-ohm-dvc-shallow-subwoofer?srsltid=AfmBOoov8P7I_cpo3-gA1q_r0PvbczVtTQsFeoe8CKMx5ncXf1Ry0UC4,DB Drive,DX,Flat,8,250,500,Stamped Steel,1.75 - 4Ω  DVC,"3.5""",56.402,81.5,5.531,5,0.25,0.592,0.702,71.21,Sealed or Ported,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/DX_Shallow_Woofer_Manual_7c40b3fb-21df-436f-9ae5-3f6f133ce92f.pdf?v=1767117912,229.98
+DX-W10F,https://dbdrive.net/products/dx-w10f-dx-10-4-ohm-shallow-dvc-subwoofer?srsltid=AfmBOooolBzOKqJ88bRiFLSMz9fatiKsK6GMI-DlGWInbAjqTka47Gnj,DB Drive,DX,Flat,10,500,1000,Stamped Steel,"2.4"" - 4Ω  DVC","4.16""",42.756,84.1,12.774,18,0.78,0.824,1.04,27.46,Sealed,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/DX_Shallow_Woofer_Manual_7c40b3fb-21df-436f-9ae5-3f6f133ce92f.pdf?v=1767117912,269.98
+DX-W12F,https://dbdrive.net/products/dx-w12f-dx-12-4-ohm-dvc-shallow-subwoofer?srsltid=AfmBOoolf3dMdvTdT5SzdxC65eEXFZZmtlz2mt5gecaRY_j0GM_SNRjD,DB Drive,DX,Flat,12,500,1000,Stamped Steel,"2.4"" - 4Ω  DVC","4.6""",31.936,87.2,18.52,18,2.22,0.505,0.596,47.92,Sealed,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/DX_Shallow_Woofer_Manual_7c40b3fb-21df-436f-9ae5-3f6f133ce92f.pdf?v=1767117912,299.98
+DX-W8F,https://dbdrive.net/products/dx-w8f-dx-8-4-ohm-dvc-shallow-subwoofer?srsltid=AfmBOoov8P7I_cpo3-gA1q_r0PvbczVtTQsFeoe8CKMx5ncXf1Ry0UC4,DB Drive,DX,Flat,8,250,500,Stamped Steel,"1.75"" - 4Ω  DVC","3.5""",56.402,81.5,5.531,5,0.25,0.592,0.702,71.21,Sealed or Ported,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/DX_Shallow_Woofer_Manual_7c40b3fb-21df-436f-9ae5-3f6f133ce92f.pdf?v=1767117912,229.98
 DX-W10D2,https://dbdrive.net/products/dx-w10d2-dx-10-dual-2-ohm-subwoofer?srsltid=AfmBOoo7cg4LY6bPtppvcDFYoB0yrsD2A8QKeijEJWo8H7mI4qisEPsT,DB Drive,DX,Standard,10,600,1200,Stamped Steel,"2"" - 2Ω  DVC","5.47""",36.335,84,13.905,18,0.78,0.534,0.656,55.4,Sealed or Ported,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/dx_sub_manual_d7f476d8-cc86-4d57-8aa5-ac8dc4cc9934.pdf?v=1767117912,229.98
 DX-W10D4,https://dbdrive.net/products/dx-w10d4-dx-10-dual-4-ohm-subwoofer?srsltid=AfmBOoqaWkQrxUyKawCWhTD9fP1BRnuaaExaQfabmCuTV0QHDZJ4Rehk,DB Drive,DX,Standard,10,600,1200,Stamped Steel,"2"" - 4Ω  DVC","5.47""",39.744,82.7,18.39,18,0.54,0.621,0.798,49.8,Sealed,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/dx_sub_manual_d7f476d8-cc86-4d57-8aa5-ac8dc4cc9934.pdf?v=1767117912,229.98
 DX-W12D2,https://dbdrive.net/products/dx-w12d2-dx-12-dual-2-ohm-subwoofer?srsltid=AfmBOoqimnnudPPlhGlZ54HmgRy4dgC9Co9IKAPPbzHPjGL5GC4iyMx_,DB Drive,DX,Standard,12,600,1200,Stamped Steel,"2"" - 2Ω  DVC","6.14""",29.638,84.9,13.465,18,2.06,0.607,0.751,39.47,Sealed,https://cdn.shopify.com/s/files/1/0865/3255/5027/files/dx_sub_manual_d7f476d8-cc86-4d57-8aa5-ac8dc4cc9934.pdf?v=1767117912,249.98
@@ -546,12 +557,22 @@ function parseCSV(csv) {
   for (let i = 1; i < lines.length; i++) {
     const row = [];
     let field = '', inQ = false;
-    for (let ch of lines[i] + ',') {
-      if (ch === '"') { inQ = !inQ; }
-      else if (ch === ',' && !inQ) {
-        row.push(field.startsWith('"') && field.endsWith('"') ? field.slice(1,-1) : field.trim());
+    const line = lines[i] + ',';
+    for (let j = 0; j < line.length; j++) {
+      const ch = line[j];
+      if (ch === '"') {
+        if (inQ && line[j+1] === '"') {
+          field += '"'; // escaped quote "" becomes literal "
+          j++; // skip next quote
+        } else {
+          inQ = !inQ;
+        }
+      } else if (ch === ',' && !inQ) {
+        row.push(field.trim());
         field = '';
-      } else field += ch;
+      } else {
+        field += ch;
+      }
     }
     if (row.length === headers.length) {
       const obj = {};
@@ -620,6 +641,24 @@ function populateDropdowns() {
     o.value = v; o.textContent = v; sizeEl.appendChild(o);
   });
   sizeEl.value = curSize;
+
+  // Voice Coil Type dropdown
+  const vcEl = document.getElementById('vcType');
+  const curVC = vcEl.value;
+  vcEl.innerHTML = '<option value="">All</option>';
+  const vcTypes = [...new Set(allData.map(r => extractVCType(r['Full VC Spec']||'')).filter(Boolean))]
+    .sort((a,b) => a.localeCompare(b, undefined, {numeric:true}));
+  vcTypes.forEach(v => {
+    const o = document.createElement('option');
+    o.value = v; o.textContent = v; vcEl.appendChild(o);
+  });
+  vcEl.value = curVC;
+}
+
+// Extract impedance/type from VC spec (e.g. "3" - 4Ω DVC" -> "4Ω DVC")
+function extractVCType(spec) {
+  const m = spec.match(/(\d+Ω\s*[A-Z]+)/);
+  return m ? m[1].replace(/\s+/g,' ').trim() : '';
 }
 
 function updateSeriesDropdown() {
@@ -662,6 +701,7 @@ function applyFilters() {
   const brand    = document.getElementById('brand').value;
   const series   = document.getElementById('series').value;
   const size     = document.getElementById('size').value;
+  const vcType   = document.getElementById('vcType').value;
   const depthMax = parseFloat(document.getElementById('depthMax').value);
   const rmsMin   = parseFloat(document.getElementById('rmsMin').value);
   const peakMax  = parseFloat(document.getElementById('peakMax').value);
@@ -673,6 +713,7 @@ function applyFilters() {
     if (brand  && (r.Brand||'').trim() !== brand) return false;
     if (series && (r.Series||'').trim() !== series) return false;
     if (size   && r.Size !== size) return false;
+    if (vcType && extractVCType(r['Full VC Spec']||'') !== vcType) return false;
     if (!isNaN(depthMax) && numVal(r['Mounting Depth']) > depthMax) return false;
     if (!isNaN(rmsMin)   && parseFloat(r['RMS Power']) < rmsMin) return false;
     if (!isNaN(peakMax)  && parseFloat(r['Peak Power']) > peakMax) return false;
@@ -1035,7 +1076,7 @@ document.querySelectorAll('th[data-sort]').forEach(th => {
 document.getElementById('clearFilters').addEventListener('click', () => {
   ['search','depthMax','rmsMin','peakMax','msrpMin','msrpMax']
     .forEach(id => document.getElementById(id).value = '');
-  ['brand','series','size']
+  ['brand','series','size','vcType']
     .forEach(id => document.getElementById(id).value = '');
   applyFilters();
 });
@@ -1055,7 +1096,7 @@ tsBtn.addEventListener('click', () => {
 // ── FILTER LISTENERS ──────────────────────────────────
 ['search','depthMax','rmsMin','peakMax','msrpMin','msrpMax']
   .forEach(id => document.getElementById(id).addEventListener('input', applyFilters));
-['series','size']
+['series','size','vcType']
   .forEach(id => document.getElementById(id).addEventListener('change', applyFilters));
 
 // ── SCROLL SYNC ───────────────────────────────────────
