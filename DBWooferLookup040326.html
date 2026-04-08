@@ -1,5 +1,4 @@
 
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -322,7 +321,7 @@
     <div class="filter-actions">
       <button class="btn btn-red" id="clearFilters">Clear All Filters</button>
       <span style="font-size:0.9em; color:var(--text-muted); font-weight:800;">
-        Not seeing the results you expected?<br class="mobile-break"/> Click <span style="color:var(--red);">Clear All Filters</span> and start again.
+        Not seeing the results you expected?<br/> Click <span style="color:var(--red);">Clear All Filters</span> and start again.
       </span>
     </div>
 
@@ -794,7 +793,19 @@ function renderTable() {
     ['Vas (ft3)','Qts','Qes','EBP','Enclosure Preference'].forEach(k => {
       const td = document.createElement('td');
       td.className = 'ts-col';
-      td.textContent = row[k] || '—';
+      const val = row[k] || '—';
+      if (k === 'Enclosure Preference') {
+        const ebp = parseFloat(row['EBP']);
+        if (!isNaN(ebp) && ebp < 50) {
+          td.innerHTML = '<strong style="color:var(--blue);">Sealed</strong> or Ported';
+        } else if (!isNaN(ebp) && ebp >= 75 && val.trim().toLowerCase().includes('ported')) {
+          td.innerHTML = 'Sealed or <strong style="color:var(--blue);">Ported</strong>';
+        } else {
+          td.textContent = val;
+        }
+      } else {
+        td.textContent = val;
+      }
       tr.appendChild(td);
     });
 
