@@ -1,9 +1,10 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>DB Research Woofer Lookup</title>
+  <title>DB Woofer Lookup v2</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -582,24 +583,77 @@ let selectedParts = new Set();
 let compareExpanded = false;
 
 // ── POPULATE DROPDOWNS ────────────────────────────────
+// Brand -> Series mapping
+const BRAND_SERIES = {
+  'DB Drive': ['APW','DX','G0','G1','G2','G5','G7','Speed','X'],
+  'Driven': ['DRW'],
+  'Euphoria': ['ERFW','ERW','ESW','EWX - Neo','EWXB','EWXC'],
+  'Hypnotic': ['HEW','HW','HWP'],
+  'Quantium': ['QPW'],
+  'Xpert': ['EXFW','EXMB','EXW-F','EXW-Neo']
+};
+
 function populateDropdowns() {
-  const selects = {
-    brand: 'Brand', series: 'Series', size: 'Size'
-  };
-  for (const [id, key] of Object.entries(selects)) {
-    const el = document.getElementById(id);
-    const cur = el.value;
-    el.innerHTML = '<option value="">All</option>';
-    const vals = [...new Set(allData.map(r => (r[key]||'').trim()).filter(Boolean))]
-      .sort((a,b) => a.localeCompare(b, undefined, {numeric:true}));
-    vals.forEach(v => {
-      const o = document.createElement('option');
-      o.value = v; o.textContent = v; el.appendChild(o);
-    });
-    el.value = cur;
-  }
-  // Ohm dropdown
+  // Brand dropdown
+  const brandEl = document.getElementById('brand');
+  const curBrand = brandEl.value;
+  brandEl.innerHTML = '<option value="">All</option>';
+  const brands = [...new Set(allData.map(r => (r.Brand||'').trim()).filter(Boolean))]
+    .sort((a,b) => a.localeCompare(b));
+  brands.forEach(v => {
+    const o = document.createElement('option');
+    o.value = v; o.textContent = v; brandEl.appendChild(o);
+  });
+  brandEl.value = curBrand;
+
+  // Series dropdown - filtered by selected brand
+  updateSeriesDropdown();
+
+  // Size dropdown
+  const sizeEl = document.getElementById('size');
+  const curSize = sizeEl.value;
+  sizeEl.innerHTML = '<option value="">All</option>';
+  const sizes = [...new Set(allData.map(r => (r.Size||'').trim()).filter(Boolean))]
+    .sort((a,b) => a.localeCompare(b, undefined, {numeric:true}));
+  sizes.forEach(v => {
+    const o = document.createElement('option');
+    o.value = v; o.textContent = v; sizeEl.appendChild(o);
+  });
+  sizeEl.value = curSize;
 }
+
+function updateSeriesDropdown() {
+  const brandVal = document.getElementById('brand').value;
+  const seriesEl = document.getElementById('series');
+  const curSeries = seriesEl.value;
+  seriesEl.innerHTML = '<option value="">All</option>';
+
+  let seriesList;
+  if (brandVal && BRAND_SERIES[brandVal]) {
+    seriesList = BRAND_SERIES[brandVal];
+  } else {
+    // Show all series when no brand selected
+    seriesList = [...new Set(allData.map(r => (r.Series||'').trim()).filter(Boolean))];
+  }
+  seriesList.sort((a,b) => a.localeCompare(b, undefined, {numeric:true}));
+  seriesList.forEach(v => {
+    const o = document.createElement('option');
+    o.value = v; o.textContent = v; seriesEl.appendChild(o);
+  });
+  // Keep current selection if still valid, otherwise reset
+  if (seriesList.includes(curSeries)) {
+    seriesEl.value = curSeries;
+  } else {
+    seriesEl.value = '';
+  }
+}
+
+// When brand changes, update series dropdown and apply filters
+document.getElementById('brand').addEventListener('change', () => {
+  updateSeriesDropdown();
+  applyFilters();
+});
+
 populateDropdowns();
 
 // ── FILTER & RENDER ───────────────────────────────────
@@ -1001,7 +1055,7 @@ tsBtn.addEventListener('click', () => {
 // ── FILTER LISTENERS ──────────────────────────────────
 ['search','depthMax','rmsMin','peakMax','msrpMin','msrpMax']
   .forEach(id => document.getElementById(id).addEventListener('input', applyFilters));
-['brand','series','size']
+['series','size']
   .forEach(id => document.getElementById(id).addEventListener('change', applyFilters));
 
 // ── SCROLL SYNC ───────────────────────────────────────
